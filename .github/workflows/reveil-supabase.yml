@@ -1,0 +1,29 @@
+# Réveille la base Supabase (offre gratuite) pour éviter sa mise en pause
+# automatique après une semaine sans activité. Lit simplement la rencontre.
+name: Réveil de la base Supabase
+
+on:
+  schedule:
+    - cron: "17 6 * * 1,4"   # lundi et jeudi, vers 7 h / 8 h (heure de Paris)
+  workflow_dispatch:        # bouton « Run workflow » pour lancer à la main
+
+permissions:
+  contents: read
+
+jobs:
+  reveil:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: config.js
+          sparse-checkout-cone-mode: false
+      - name: Interroger la base
+        run: |
+          URL=$(sed -n 's/.*SUPABASE_URL *= *"\([^"]*\)".*/\1/p' config.js)
+          KEY=$(sed -n 's/.*SUPABASE_ANON *= *"\([^"]*\)".*/\1/p' config.js)
+          code=$(curl -s -o reponse.json -w '%{http_code}' \
+            -H "apikey: $KEY" -H "Authorization: Bearer $KEY" \
+            "$URL/rest/v1/rencontre?select=id&limit=1")
+          echo "HTTP $code"; cat reponse.json; echo
+          test "$code" = "200"
