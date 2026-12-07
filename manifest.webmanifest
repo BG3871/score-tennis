@@ -1,0 +1,14 @@
+{
+  "name": "Suis mon match",
+  "short_name": "Suis mon match",
+  "description": "Le score des matchs de tennis en direct, sur les courts du club et sur la page des joueurs.",
+  "display": "standalone",
+  "scope": "./",
+  "background_color": "#0f3d2e",
+  "theme_color": "#0f3d2e",
+  "lang": "fr",
+  "icons": [
+    { "src": "icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

@@ -1,62 +1,75 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Score en direct</title><link rel="stylesheet" href="style.css?v=3">
+<title>Score en direct · Suis mon match</title><link rel="stylesheet" href="style.css?v=4">
+<link rel="manifest" href="manifest.webmanifest">
 <script src="vendor/supabase.js"></script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎾</text></svg>">
 </head><body><div class="wrap">
-<header class="top"><h1 id="titre">Score en direct</h1>
-<div class="equipes"><span class="pill club" id="nClub">Club</span><span class="total" id="tot">0 – 0</span><span class="pill vis" id="nVis">Visiteurs</span></div>
-</header>
+<header class="top"><h1 id="titre">Score en direct</h1><div id="rencontres"></div></header>
 <a class="retour" id="retour" hidden></a>
-<div class="grille" id="grille"></div>
+<div id="courts"></div>
+<div id="avenir"></div>
+<div id="resultats"></div>
 <div class="etat" id="etat">Connexion…</div>
+<footer class="pied-appli"><b>Suis mon match</b> · <a href="joueur.html">Créer ma page joueur pour que mes proches suivent mes matchs</a> · <a href="nouveau-club.html">Équiper mon club</a></footer>
 </div>
 <script type="module">
-import { sb, esc, ilYa, gagnantSet, setsGagnes, gagnantMatch } from "./common.js?v=3";
-let R = { titre: "Score en direct", club: "Club", visiteurs: "Visiteurs", nb_courts: 0 }, C = {};
-const $ = (id) => document.getElementById(id);
-let mes = {}, dernier = 0;
-try { mes = JSON.parse(localStorage.getItem("mesCourts") || "{}"); dernier = +localStorage.getItem("dernierCourt") || 0; } catch (e) {}
-const lienSaisie = (n) => `saisie.html?c=${n}&k=${encodeURIComponent(mes[n])}`;
+import { esc, $, local, compterVisite, jourFr, carteMatch } from "./common.js?v=4";
+import { slugClub, chargerClub, chargerResultats, matchsRencontre, parCourt, totalRencontre, nomsMatch, carteCourt, groupesSites, ecouterClub, lienClub } from "./club.js?v=4";
+const slug = slugClub();
+let D = null, timer = null;
 
 function rendu() {
-  document.title = R.titre + " · score en direct";
-  $("titre").textContent = R.titre; $("nClub").textContent = R.club; $("nVis").textContent = R.visiteurs;
-  const courts = Object.values(C).filter((c) => c.num <= R.nb_courts).sort((a, b) => a.num - b.num);
-  let tot = [0, 0];
-  $("grille").innerHTML = courts.map((c) => {
-    const gm = gagnantMatch(c); if (c.statut === "termine" && gm >= 0) tot[gm]++;
-    const sets = c.sets.filter((s, i) => i < 2 || s[0] + s[1] > 0);
-    const srv = (k) => c.service === k && c.statut === "en_cours" ? ' <span class="balle" title="Au service">🎾</span>' : "";
-    const ligne = (k, cls, nom, joueur) => `<tr><td class="nom"><span class="trait ${cls}"></span>${esc(nom)}${srv(k)}${gm === k ? ' <span class="vainq">✓</span>' : ""}${joueur ? `<small>${esc(joueur)}</small>` : ""}</td>${
-      sets.map((s, i) => `<td class="j ${gagnantSet(s[0], s[1], i) === k || (gagnantSet(s[0], s[1], i) < 0 && c.statut === "en_cours") ? "g" : ""}">${s[k]}</td>`).join("")}</tr>`;
-    const lib = { attente: "À venir", en_cours: "En cours", termine: "Terminé" }[c.statut];
-    const mien = !!mes[c.num];
-    return `<${mien ? `a href="${lienSaisie(c.num)}"` : "div"} class="carte${mien ? " mien" : ""}"><div class="tete"><b>Court ${c.num}${c.libelle ? " · " + esc(c.libelle) : ""}</b><span class="badge ${c.statut}">${lib}</span></div>
-      <table class="score">${ligne(0, "club", R.club, c.joueur_club)}${ligne(1, "vis", R.visiteurs, c.joueur_vis)}</table>
-      <div class="maj">${mien ? '<span class="saisir">✎ Saisir le score</span>' : ""}${c.statut === "attente" ? "" : "Mis à jour " + ilYa(c.updated_at)}</div></${mien ? "a" : "div"}>`;
+  const c = D.club;
+  document.title = c.nom + " · score en direct";
+  $("titre").textContent = c.nom;
+  // rencontres du jour : équipes et score en matchs gagnés
+  $("rencontres").innerHTML = D.rencontres.filter((r) => r.statut === "en_cours").map((r) => {
+    if (r.type !== "equipes" || !r.camp0) return `<div class="sous">${esc(r.titre)}</div>`;
+    const [a, b] = totalRencontre(r, D.matchs);
+    return `<div class="sous">${esc(r.titre)}</div><div class="equipes"><span class="pill club">${esc(r.camp0)}</span><span class="total">${a} – ${b}</span><span class="pill vis">${esc(r.camp1 || "Visiteurs")}</span></div>`;
   }).join("");
-  $("tot").textContent = `${tot[0]} – ${tot[1]}`;
-  const r = $("retour");
-  if (dernier && mes[dernier] && dernier <= R.nb_courts) { r.hidden = false; r.href = lienSaisie(dernier); r.textContent = `← Revenir à mon court ${dernier}`; } else r.hidden = true;
+  const C = parCourt(D), mes = (local.get("smm-courts", {})[slug]) || {};
+  $("courts").innerHTML = groupesSites(D).map((g) => `${g.nom ? `<h2 class="site">${esc(g.nom)}</h2>` : ""}<div class="grille">${
+    g.terrains.map((t) => {
+      const k = mes[t.num];
+      return carteCourt(t, C[t.id], D, k ? { lien: `saisie.html?k=${encodeURIComponent(k)}`, classe: "mien", pied: '<span class="saisir">✎ Saisir le score</span>' } : {});
+    }).join("")}</div>`).join("");
+  // matchs prévus pas encore sur un court
+  const av = D.matchs.filter((m) => !m.terrain_id && m.statut !== "termine" && !m.masque && m.rencontre_id);
+  $("avenir").innerHTML = av.length ? `<h2 class="site">À venir</h2><div class="grille">${av.map((m) => {
+    const { noms, sous } = nomsMatch(m, D.rencontres);
+    return carteMatch(m, { titre: esc(m.libelle || "Match"), noms, sous });
+  }).join("")}</div>` : "";
+  const d = local.get("smm-dernier-court", null), r = $("retour");
+  if (d && d.club === slug && mes[d.num]) { r.hidden = false; r.href = `saisie.html?k=${encodeURIComponent(mes[d.num])}`; r.textContent = `← Revenir à mon court ${d.num}`; } else r.hidden = true;
+}
+
+// Résultats des rencontres passées (chargés une fois, détail à la demande)
+async function resultats() {
+  const L = await chargerResultats(D.club.id);
+  if (!L.length) return;
+  $("resultats").innerHTML = `<h2 class="site">Résultats</h2>${L.map((r) => `<details class="carte histo" data-id="${r.id}"><summary><b>${esc(r.titre)}</b> · ${esc(jourFr(r.jour))}${r.camp0 ? ` · ${esc(r.camp0)} contre ${esc(r.camp1)}` : ""}</summary><div class="grille" style="margin-top:10px">Chargement…</div></details>`).join("")}`;
+  $("resultats").querySelectorAll("details").forEach((el) => el.addEventListener("toggle", async () => {
+    if (!el.open || el.dataset.ok) return; el.dataset.ok = 1;
+    const ms = await matchsRencontre(el.dataset.id), r = L.find((x) => x.id === el.dataset.id);
+    const [a, b] = totalRencontre(r, ms);
+    el.querySelector(".grille").innerHTML = (r.type === "equipes" && r.camp0 ? `<p style="grid-column:1/-1;margin:0"><b>${esc(r.camp0)} ${a} – ${b} ${esc(r.camp1)}</b></p>` : "") +
+      ms.map((m) => { const x = nomsMatch(m, [r]); return carteMatch(m, { titre: esc(m.libelle || "Match"), noms: x.noms, sous: x.sous }); }).join("");
+  }));
 }
 
 async function charger() {
-  const [r, c] = await Promise.all([sb.from("rencontre").select("*").eq("id", 1).single(), sb.from("courts").select("*")]);
-  if (r.error || c.error) { $("etat").textContent = "Connexion difficile, nouvel essai…"; return; }
-  R = r.data; C = {}; c.data.forEach((x) => (C[x.num] = x));
-  rendu(); $("etat").textContent = "En direct · mis à jour automatiquement";
+  try {
+    const x = await chargerClub(slug);
+    if (!x) { $("etat").textContent = "Club introuvable. Vérifiez l'adresse."; return; }
+    const premier = !D; D = x; rendu();
+    $("etat").textContent = "En direct · mis à jour automatiquement";
+    if (premier) { resultats(); ecouterClub(D.club.id, () => { clearTimeout(timer); timer = setTimeout(charger, 400); }); }
+  } catch (e) { $("etat").textContent = "Connexion difficile, nouvel essai…"; }
 }
-
-sb.channel("tableau")
-  .on("postgres_changes", { event: "*", schema: "public", table: "courts" }, (p) => { if (p.new?.num) { C[p.new.num] = p.new; rendu(); } })
-  .on("postgres_changes", { event: "*", schema: "public", table: "rencontre" }, (p) => { if (p.new?.id) { R = p.new; rendu(); } })
-  .subscribe((s) => { if (s === "SUBSCRIBED") charger(); });
-
 charger();
-// compteur de vues anonyme (une fois par visite et par onglet)
-try { if (!sessionStorage.getItem("vu")) { sessionStorage.setItem("vu", "1"); sb.rpc("compter_visite", { p_page: "tableau" }).then(() => {}); } } catch (e) {}
-setInterval(charger, 30000);            // filet de sécurité si le temps réel décroche
-setInterval(rendu, 30000);              // rafraîchit les « il y a X min »
+compterVisite(slug, "tableau");
+setInterval(charger, 30000);   // filet de sécurité si le temps réel décroche
 document.addEventListener("visibilitychange", () => { if (!document.hidden) charger(); });
 </script></body></html>
