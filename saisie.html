@@ -1,105 +1,127 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>Saisie du score</title><link rel="stylesheet" href="style.css?v=3">
+<title>Saisie du score · Suis mon match</title><link rel="stylesheet" href="style.css?v=4">
+<link rel="manifest" href="manifest.webmanifest">
 <script src="vendor/supabase.js"></script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎾</text></svg>">
 </head><body><div class="wrap saisie">
-<header class="top"><h1 id="titre">Court</h1><div style="margin-top:6px"><a href="./" style="color:#cfe3d9">Voir tous les courts →</a></div></header>
+<header class="top"><h1 id="titre">Court</h1><div class="sous" id="sous"></div><div id="liens" style="margin-top:6px"></div></header>
+<div id="lier"></div>
 <div id="app"><div class="carte">Chargement…</div></div>
+<div id="bas"></div>
 </div>
 <script type="module">
-import { sb, esc, setsGagnes } from "./common.js?v=3";
-const q = new URLSearchParams(location.search);
-const num = parseInt(q.get("c"), 10), cle = q.get("k") || "";
-const app = document.getElementById("app");
-let R, court, envoiTimer, enCours = false, aRenvoyer = false, modifLocale = 0;
-
-function msg(t) { app.innerHTML = `<div class="carte">${t}</div>`; }
+// Page de saisie. Trois façons d'y arriver :
+//  · QR code du court : ?k=CLE (anciens QR : ?c=N&k=CLE, toujours valides)
+//  · saisie déléguée par un joueur : ?d=CLE
+//  · match d'un joueur depuis son espace : ?m=ID (clé du joueur enregistrée sur ce téléphone)
+import { sb, esc, $, param, lien, rpc, erreurLisible, cleJoueur, local, compterVisite, FORMATS, CLUB_DEFAUT } from "./common.js?v=4";
+import { monterEditeur } from "./editeur.js?v=4";
+const kTerrain = param("k"), kDeleg = param("d"), idMatch = param("m"), jk = cleJoueur();
+const app = $("app");
+let ed = null;
+const msg = (t) => { app.innerHTML = `<div class="carte">${t}</div>`; };
 
 async function init() {
-  if (!num || !cle) return msg("Lien incomplet. Scannez le QR code affiché sur le court.");
-  const ok = await sb.rpc("verif_cle", { p_num: num, p_cle: cle });
-  if (ok.error) return msg("Pas de réseau ? <button class='btn' onclick='location.reload()'>Réessayer</button>");
-  if (!ok.data) return msg("Ce QR code n'est plus valide. Demandez le bon QR code à l'organisateur.");
-  const [r, c] = await Promise.all([sb.from("rencontre").select("*").eq("id", 1).single(), sb.from("courts").select("*").eq("num", num).single()]);
-  if (r.error || c.error) return msg("Court introuvable. <button class='btn' onclick='location.reload()'>Réessayer</button>");
-  R = r.data; court = c.data;
-  try { const m = JSON.parse(localStorage.getItem("mesCourts") || "{}"); m[num] = cle; localStorage.setItem("mesCourts", JSON.stringify(m)); localStorage.setItem("dernierCourt", String(num)); } catch (e) {}
-  while (court.sets.length < 3) court.sets.push([0, 0]);
-  dessiner();
-  try { if (!sessionStorage.getItem("vu" + num)) { sessionStorage.setItem("vu" + num, "1"); sb.rpc("compter_visite", { p_page: "saisie" }).then(() => {}); } } catch (e) {}
-  sb.channel("court" + num).on("postgres_changes", { event: "UPDATE", schema: "public", table: "courts", filter: "num=eq." + num }, (p) => {
-    // une autre personne saisit sur ce court : on se met à jour si on n'est pas en train d'écrire
-    if (!enCours && !envoiTimer && Date.now() - modifLocale > 3000) { court = p.new; while (court.sets.length < 3) court.sets.push([0, 0]); dessiner(); }
+  try {
+    if (kTerrain) return await court();
+    if (kDeleg) return await match(null, kDeleg, "Saisie confiée par un joueur");
+    if (idMatch && jk) return await match(idMatch, jk, "Mon match");
+    msg("Lien incomplet. Scannez le QR code affiché sur le court.");
+  } catch (e) {
+    if (/cle invalide/.test(e.message || "")) msg("Ce lien n'est plus valide. Demandez le bon QR code ou le bon lien.");
+    else msg(`${esc(erreurLisible(e))} <button class="btn" onclick="location.reload()">Réessayer</button>`);
+  }
+}
+
+// ───── QR code d'un court ─────
+let T = null;
+async function court() {
+  T = await rpc("terrain_ouvrir", { p_cle: kTerrain });
+  const t = T.terrain, club = T.club;
+  document.title = `Court ${t.num} · ${club.nom}`;
+  $("titre").textContent = `Court ${t.num}${t.nom ? " · " + t.nom : ""}`;
+  $("sous").textContent = club.nom + (T.site ? " · " + T.site : "");
+  $("liens").innerHTML = `<a href="${esc(lien("./", club.slug === CLUB_DEFAUT ? {} : { club: club.slug }))}" style="color:#cfe3d9">Voir tous les courts →</a>`;
+  // ce téléphone saisit sur ce court : le tableau du club propose d'y revenir
+  const mes = local.get("smm-courts", {}); mes[club.slug] = { ...(mes[club.slug] || {}), [t.num]: kTerrain }; local.set("smm-courts", mes);
+  local.set("smm-dernier-court", { club: club.slug, num: t.num });
+  compterVisite(club.slug, "saisie");
+  if (ed) { ed.stop(); ed = null; }
+  ecouterCourt(t.id);
+  if (!T.match) return courtLibre();
+  const m = T.match, r = T.rencontre;
+  const titres = r && r.type === "equipes" && r.camp0 ? [r.camp0, r.camp1 || "Visiteurs"] : ["Camp 1", "Camp 2"];
+  if (m.libelle || r) $("sous").textContent = [r?.titre, m.libelle, club.nom].filter(Boolean).join(" · ");
+  ed = monterEditeur(app, m, kTerrain, { titres });
+  blocJoueurs(m);
+  $("bas").innerHTML = `<button class="btn sec" id="liberer">Libérer le court (le match garde son score)</button>`;
+  $("liberer").onclick = async () => {
+    if (!confirm("Retirer ce match du court ? Il garde son score, et le court redevient libre.")) return;
+    try { await rpc("liberer_terrain", { p_cle: kTerrain, p_terrain: t.id }); court(); } catch (e) { alert(erreurLisible(e)); }
+  };
+  ecouterCourt(t.id);
+}
+// Un match arrive sur le court ou le quitte (placé par un joueur, libéré par l'organisateur) : on recharge
+let ecoute = false;
+function ecouterCourt(tid) {
+  if (ecoute) return; ecoute = true;
+  sb.channel("terrain-" + tid).on("postgres_changes", { event: "*", schema: "public", table: "matchs" }, (p) => {
+    const avant = T.match && T.match.id, n = p.new || {};
+    if ((n.terrain_id === tid && n.statut !== "termine" && n.id !== avant) || (avant && n.id === avant && n.terrain_id !== tid)) court();
   }).subscribe();
 }
 
-function dessiner() {
-  document.title = `Court ${num} · saisie`;
-  document.getElementById("titre").textContent = `Court ${num}${court.libelle ? " · " + court.libelle : ""}`;
-  const fini = court.statut === "termine";
-  app.innerHTML = `
-  <div class="statut ok" id="st">Score enregistré ✓</div>
-  <div class="carte">
-    <div class="service"><span class="n">Service</span>
-      <button class="srv club ${court.service === 0 ? "on" : ""}" data-srv="0">🎾 ${esc(R.club)}</button>
-      <button class="srv vis ${court.service === 1 ? "on" : ""}" data-srv="1">🎾 ${esc(R.visiteurs)}</button></div>
-    <div class="entetes"><span class="n"></span><span style="color:var(--club)">${esc(R.club)}</span><span style="color:var(--vis)">${esc(R.visiteurs)}</span></div>
-    ${court.sets.map((s, i) => `<div class="set"><span class="n">${i === 2 ? "Set 3<br><small>ou super TB</small>" : "Set " + (i + 1)}</span>
-      <div class="cpt club"><button data-s="${i}" data-k="0" data-d="-1" aria-label="moins">−</button><span>${s[0]}</span><button data-s="${i}" data-k="0" data-d="1" aria-label="plus">+</button></div>
-      <div class="cpt vis"><button data-s="${i}" data-k="1" data-d="-1" aria-label="moins">−</button><span>${s[1]}</span><button data-s="${i}" data-k="1" data-d="1" aria-label="plus">+</button></div></div>`).join("")}
-  </div>
-  <div class="carte">
-    <label class="l">Joueur(s) ${esc(R.club)} (facultatif)</label><input class="t" id="jc" value="${esc(court.joueur_club)}" placeholder="ex. Martin / Durand">
-    <label class="l">Joueur(s) ${esc(R.visiteurs)} (facultatif)</label><input class="t" id="jv" value="${esc(court.joueur_vis)}" placeholder="ex. Petit">
-  </div>
-  <button class="btn ${fini ? "sec" : ""}" id="fin">${fini ? "Rouvrir le match" : "Match terminé"}</button>`;
-  app.querySelectorAll(".cpt button").forEach((b) => b.addEventListener("click", () => {
-    const s = +b.dataset.s, k = +b.dataset.k, max = s === 2 ? 30 : 7;
-    court.sets[s][k] = Math.min(max, Math.max(0, court.sets[s][k] + +b.dataset.d));
-    b.parentElement.querySelector("span").textContent = court.sets[s][k];
-    if (court.statut === "attente") court.statut = "en_cours";
-    // le service change à chaque jeu : on l'alterne automatiquement (corrigeable d'un tap)
-    if (court.service === 0 || court.service === 1) { court.service = 1 - court.service; majService(); }
-    planifier();
+// « C'est moi » : un joueur qui a son compte sur ce téléphone fait apparaître le match sur sa page
+async function blocJoueurs(m) {
+  const deja = T.joueurs || [];
+  let html = deja.length ? `<p class="aide">Sur la page de : ${deja.map((j) => `<a href="${esc(lien("j.html", { p: j.pseudo }))}">${esc(j.nom)}</a>`).join(", ")}</p>` : "";
+  if (jk) {
+    let moi = null; try { moi = (await rpc("moi", { p_cle: jk })).joueur; } catch (e) {}
+    if (moi && !deja.some((j) => j.pseudo === moi.pseudo)) html += `<div class="carte"><b>${esc(moi.nom)}, vous jouez ce match ?</b>
+      <p class="aide">Il apparaîtra sur votre page, que vos proches suivent.</p>
+      <div class="duo"><button class="btn sec" data-camp="0">C'est moi : ${esc(m.camp0 || "camp 1")}</button><button class="btn sec" data-camp="1">C'est moi : ${esc(m.camp1 || "camp 2")}</button></div></div>`;
+  } else html += `<p class="aide"><a href="joueur.html">Vous voulez que vos proches suivent votre match ? Créez votre page Suis mon match →</a></p>`;
+  $("lier").innerHTML = html;
+  $("lier").querySelectorAll("[data-camp]").forEach((b) => (b.onclick = async () => {
+    try { await rpc("identifier", { p_match: m.id, p_cle_joueur: jk, p_cle_acces: kTerrain, p_camp: +b.dataset.camp }); court(); } catch (e) { alert(erreurLisible(e)); }
   }));
-  ["jc", "jv"].forEach((id) => document.getElementById(id).addEventListener("input", (e) => {
-    court[id === "jc" ? "joueur_club" : "joueur_vis"] = e.target.value; planifier(800);
+}
+
+async function courtLibre() {
+  $("bas").innerHTML = ""; $("lier").innerHTML = "";
+  let mien = "";
+  if (jk) {
+    try {
+      const M = await rpc("moi", { p_cle: jk });
+      const a = M.matchs.filter((x) => x.statut !== "termine" && !x.terrain_id && x.confirme !== false);
+      if (a.length) mien = `<div class="carte"><b>Afficher mon match sur ce court</b><p class="aide">Le score saisi ici apparaîtra aussi sur votre page.</p>
+        ${a.map((x) => `<button class="btn" data-placer="${x.id}">${esc(x.camp0 || "Moi")} contre ${esc(x.camp1 || "?")}</button>`).join("")}</div>`;
+    } catch (e) {}
+  }
+  app.innerHTML = `${mien}<div class="carte"><b>Le court est libre</b><p class="aide">Démarrez un match : tout le monde pourra le suivre sur le tableau du club.</p>
+    <label class="l">Joueur(s) côté 1</label><input class="t" id="c0" placeholder="ex. Martin / Durand">
+    <label class="l">Joueur(s) côté 2</label><input class="t" id="c1" placeholder="ex. Petit">
+    <label class="l">Intitulé (facultatif)</label><input class="t" id="lib" placeholder="ex. Simple 1, Finale">
+    <label class="l">Format</label><select class="t" id="fmt">${Object.entries(FORMATS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select>
+    <button class="btn" id="go">Démarrer le match</button></div>`;
+  app.querySelectorAll("[data-placer]").forEach((b) => (b.onclick = async () => {
+    try { await rpc("placer_match", { p_match: b.dataset.placer, p_cle: jk, p_cle_terrain: kTerrain }); court(); } catch (e) { alert(erreurLisible(e)); }
   }));
-  app.querySelectorAll(".srv").forEach((b) => b.addEventListener("click", () => {
-    const v = +b.dataset.srv; court.service = court.service === v ? null : v; majService();
-  }));
-  document.getElementById("fin").addEventListener("click", () => {
-    court.statut = court.statut === "termine" ? "en_cours" : "termine"; planifier(0); dessiner(); etat("att", "Enregistrement…");
-  });
+  $("go").onclick = async () => {
+    try { await rpc("terrain_demarrer", { p_cle: kTerrain, p_camp0: $("c0").value, p_camp1: $("c1").value, p_libelle: $("lib").value, p_format: $("fmt").value }); court(); }
+    catch (e) { alert(erreurLisible(e)); }
+  };
 }
 
-let srvTimer;
-function majService() {
-  app.querySelectorAll(".srv").forEach((b) => b.classList.toggle("on", +b.dataset.srv === court.service));
-  modifLocale = Date.now(); clearTimeout(srvTimer);
-  srvTimer = setTimeout(async () => {
-    const { error } = await sb.rpc("maj_service", { p_num: num, p_cle: cle, p_service: court.service ?? -1 });
-    if (error) { etat("err", "Service pas envoyé (réseau). Nouvel essai…"); setTimeout(majService, 3000); }
-  }, 350);
+// ───── match ouvert par une clé de joueur ou de délégation ─────
+async function match(id, cle, sousTitre) {
+  const M = await rpc("match_ouvrir", { p_match: id, p_cle: cle });
+  const m = M.match;
+  $("titre").textContent = `${m.camp0 || "?"} contre ${m.camp1 || "?"}`;
+  $("sous").textContent = [sousTitre, m.contexte, M.club ? M.club.nom + (M.terrain ? " · court " + M.terrain.num : "") : m.lieu].filter(Boolean).join(" · ");
+  if (jk) $("liens").innerHTML = `<a href="joueur.html" style="color:#cfe3d9">← Mon espace</a>`;
+  ed = monterEditeur(app, m, cle, { titres: ["Camp 1", "Camp 2"] });
 }
-
-function etat(cls, t) { const e = document.getElementById("st"); if (e) { e.className = "statut " + cls; e.textContent = t; } }
-
-function planifier(delai = 350) {
-  modifLocale = Date.now(); etat("att", "Enregistrement…");
-  clearTimeout(envoiTimer); envoiTimer = setTimeout(() => { envoiTimer = null; envoyer(); }, delai);
-}
-
-async function envoyer() {
-  if (enCours) { aRenvoyer = true; return; }
-  enCours = true;
-  const { error } = await sb.rpc("maj_court", { p_num: num, p_cle: cle, p_sets: court.sets, p_joueur_club: court.joueur_club, p_joueur_vis: court.joueur_vis, p_statut: court.statut });
-  enCours = false;
-  if (aRenvoyer) { aRenvoyer = false; return envoyer(); }
-  if (error) { etat("err", "Pas envoyé (réseau). Nouvel essai…"); setTimeout(envoyer, 3000); }
-  else if (!envoiTimer) etat("ok", "Score enregistré ✓");
-}
-window.addEventListener("online", () => envoyer());
 init();
 </script></body></html>
