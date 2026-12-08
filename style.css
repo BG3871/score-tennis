@@ -129,3 +129,8 @@ details summary{cursor:pointer}
 @keyframes clign{50%{opacity:.25}}
 details.histo summary{font-size:.95rem}
 .saisie .grille{grid-template-columns:1fr}
+
+/* connexion par code */
+.t.code { font-size: 1.6rem; letter-spacing: .3em; text-align: center; }
+button.lien { background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; }
+.compte { font-size: .85rem; opacity: .9; }

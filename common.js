@@ -1,6 +1,6 @@
 const { createClient } = window.supabase;
 import { SUPABASE_URL, SUPABASE_ANON } from "./config.js";
-export const sb = createClient(SUPABASE_URL, SUPABASE_ANON, { auth: { persistSession: false } });
+export const sb = createClient(SUPABASE_URL, SUPABASE_ANON, { auth: { persistSession: true, storageKey: "smm-session" } });
 export const NOM_APPLI = "Suis mon match";
 export const CLUB_DEFAUT = "tec";   // club de l'ancien site : les anciens liens sans ?club= l'affichent
 
@@ -53,6 +53,14 @@ export const erreurLisible = (e) => {
   const T = { "cle invalide": "Ce lien n'est pas (ou plus) valide.", "cle organisateur invalide": "Lien organisateur non valide.",
     "pseudo deja pris": "Ce pseudo est déjà pris, choisissez-en un autre.", "adresse de club deja prise": "Cette adresse de club est déjà prise.",
     "ce court a deja un match non termine": "Ce court a déjà un match en cours. Il faut d'abord le terminer ou libérer le court.",
+    "connexion requise": "Connectez-vous d'abord avec votre adresse e-mail.",
+    "page deja liee a un autre compte": "Cette page est déjà rattachée à un autre compte.",
+    "compte deja lie a une autre page": "Votre compte a déjà une page joueur.",
+    "dernier organisateur": "Il faut garder au moins un organisateur.", "adresse e-mail invalide": "Adresse e-mail invalide.",
+    "Token has expired or is invalid": "Code incorrect ou expiré. Vérifiez-le ou demandez-en un nouveau.",
+    "rate limit": "Trop de demandes de code. Patientez quelques minutes avant de réessayer.",
+    "For security purposes": "Patientez une minute avant de redemander un code.",
+    "Signups not allowed": "Les inscriptions sont fermées pour le moment.",
     "Failed to fetch": "Pas de réseau ? Réessayez dans un instant." };
   for (const k in T) if (m.includes(k)) return T[k];
   return m;

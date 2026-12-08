@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Organisateur · Suis mon match</title><link rel="stylesheet" href="style.css?v=4">
+<title>Organisateur · Suis mon match</title><link rel="stylesheet" href="style.css?v=5">
 <script src="vendor/supabase.js"></script>
 <meta name="robots" content="noindex">
 <script src="vendor/qrcode.js"></script>
@@ -13,24 +13,62 @@
 <div class="qrs" id="qrs"></div>
 </div>
 <script type="module">
-// Page de l'organisateur du club (?k=CLE_CLUB, le même lien qu'avant) ou d'un capitaine (?k=CLE_RENCONTRE : sa rencontre seulement)
-import { sb, esc, $, param, lien, rpc, erreurLisible, FORMATS, STATUTS, jourFr, CLUB_DEFAUT, partager } from "./common.js?v=4";
-const cle = param("k") || "";
+// Page de l'organisateur du club ou d'un capitaine.
+// Accès normal : connexion par e-mail (admin.html?club=slug), le compte donne la clé du club ou de la rencontre.
+// Anciens liens ?k=CLE_CLUB / ?k=CLE_RENCONTRE : toujours acceptés ; connecté, le lien organisateur est rattaché au compte.
+import { sb, esc, $, param, lien, rpc, erreurLisible, FORMATS, STATUTS, jourFr, CLUB_DEFAUT, partager } from "./common.js?v=5";
+import { session, deconnexion, formConnexion } from "./compte.js?v=5";
+let cle = param("k") || "", S = null, EMAIL = "";
 const app = $("app");
 let A = null, club = null, terrains = [], sites = [], R = [], ouverte = null;
 const orga = () => A.role === "organisateur";
 const lienPublic = (page, extra) => lien(page, { ...(club.slug === CLUB_DEFAUT ? {} : { club: club.slug }), ...(extra || {}) });
 
 async function init() {
-  if (!cle) { app.innerHTML = `<div class="carte">Lien organisateur incomplet.</div>`; return; }
+  S = await session();
+  if (S) {
+    let acc; try { acc = await rpc("mes_acces"); } catch (e) { app.innerHTML = `<div class="carte">${esc(erreurLisible(e))}</div>`; return; }
+    EMAIL = acc.email || "";
+    if (!cle) {
+      const L = acc.clubs.filter((c) => !param("club") || c.slug === param("club"));
+      if (L.length === 1) cle = L[0].cle;
+      else return choisir(acc.clubs);
+    }
+  } else if (!cle) return connexion();
   try { A = await rpc("admin_ouvrir", { p_cle: cle }); }
   catch (e) { app.innerHTML = `<div class="carte">${esc(erreurLisible(e))}</div>`; return; }
   club = A.club;
+  if (S && orga() && param("k")) {   // ancien lien ouvert en étant connecté : on le rattache au compte et on le retire de l'adresse
+    try { await rpc("club_lier_compte", { p_cle: cle }); history.replaceState(null, "", lien("admin.html", { club: club.slug })); } catch (e) {}
+  }
   $("titre").textContent = club.nom;
-  $("role").textContent = orga() ? "Espace organisateur · gardez ce lien pour vous" : "Espace capitaine · votre rencontre";
+  $("role").innerHTML = esc(orga() ? "Espace organisateur" : "Espace capitaine · votre rencontre") +
+    (S ? ` · <span class="compte">${esc(EMAIL)} · <button class="lien" id="sortir">Se déconnecter</button></span>` : "");
+  if ($("sortir")) $("sortir").onclick = sortir;
   $("liens").innerHTML = `<a href="${esc(lienPublic("./"))}" style="color:#cfe3d9">Tableau public →</a>`;
   await recharger();
 }
+
+// ───── connexion ─────
+function connexion(avert) {
+  $("titre").textContent = "Espace club"; $("role").textContent = "Organisateurs et capitaines";
+  app.innerHTML = `${avert ? `<div class="carte">${esc(avert)}</div>` : ""}<div class="carte"><h3>Connexion</h3><div id="cx"></div></div>
+    <p class="aide clair">Pas encore de club ? <a href="nouveau-club.html">Équiper mon club</a></p>`;
+  formConnexion($("cx"), { intro: "Utilisez l'adresse e-mail à laquelle l'organisateur du club vous a invité.", onOk: init });
+}
+function choisir(L) {
+  $("titre").textContent = "Espace club"; $("role").innerHTML = `${esc(EMAIL)} · <button class="lien" id="sortir">Se déconnecter</button>`;
+  $("sortir").onclick = sortir;
+  app.innerHTML = L.length ? `<div class="carte"><h3>Choisissez</h3>${L.map((c, i) => `<div class="ligne-r"><span><b>${esc(c.nom)}</b><br><small>${c.role === "organisateur" ? "Organisateur" : "Capitaine · " + esc(c.rencontre || "")}</small></span><button class="mini" data-i="${i}">Ouvrir</button></div>`).join("")}</div>`
+    : `<div class="carte"><p>Aucun club n'est associé à <b>${esc(EMAIL)}</b>.</p><p class="aide">Demandez à l'organisateur de votre club de vous inviter avec cette adresse, puis rechargez la page. Ou <a href="nouveau-club.html">équipez votre club</a>.</p>
+      <p class="aide">Vous avez un ancien lien organisateur ? Ouvrez-le en étant connecté : il sera rattaché à votre compte.</p></div>`;
+  app.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => {
+    const c = L[+b.dataset.i]; cle = c.cle;
+    if (c.role === "organisateur") history.replaceState(null, "", lien("admin.html", { club: c.slug }));
+    init();
+  }));
+}
+async function sortir() { await deconnexion(); location.href = "admin.html"; }
 
 async function recharger() {
   const [t, s] = await Promise.all([sb.from("terrains").select("*").eq("club_id", club.id).order("num"), sb.from("sites").select("*").eq("club_id", club.id).order("ordre")]);
@@ -55,12 +93,11 @@ function dessiner() {
     ${passees.length ? `<section class="carte"><h3>Rencontres passées</h3>${passees.map((r) => `<div class="ligne-r"><span>${esc(r.titre)} · ${esc(jourFr(r.jour))}</span>
       <span><button class="mini" data-voir="${r.id}">Voir</button> <button class="mini" data-rouvrir="${r.id}">Rouvrir</button> <button class="mini dang" data-supr="${r.id}">Supprimer</button></span></div>
       ${ouverte === r.id ? `<div id="matchs-${r.id}">Chargement…</div>` : ""}`).join("")}</section>` : ""}
-    <section class="carte"><h3>Votre lien organisateur</h3><p class="aide">Ce lien donne tous les droits sur le club. Gardez-le pour vous ; pour un capitaine, donnez plutôt le lien capitaine de sa rencontre.</p>
-      <input class="t" readonly value="${esc(location.href)}"></section>` : ""}
+    <section class="carte" id="acces"></section>` : ""}
     <p id="msg" class="msg"></p>`;
   brancher();
   if (ouverte) chargerMatchs(ouverte);
-  if (orga()) { partenaires(); stats(); }
+  if (orga()) { partenaires(); stats(); acces(); }
 }
 
 // ───── rencontres ─────
@@ -80,7 +117,8 @@ function blocRencontre(r) {
         <button class="btn sec" data-rsave="${r.id}">Enregistrer</button>
         ${r.statut === "preparation" ? `<button class="btn" data-rstatut="en_cours" data-id="${r.id}">▶ Démarrer (afficher sur le tableau)</button>` : `<button class="btn sec" data-rstatut="terminee" data-id="${r.id}">✓ Clôturer (passe dans les résultats)</button>`}
       </div>
-      ${orga() && r.cle_capitaine ? `<p class="aide">Lien capitaine (gère seulement cette rencontre) : <button class="mini" data-capi="${esc(r.cle_capitaine)}">Partager le lien capitaine</button></p>` : ""}
+      ${orga() && r.cle_capitaine ? `<p class="aide">Lien capitaine (gère seulement cette rencontre) : <button class="mini" data-capi="${esc(r.cle_capitaine)}">Partager le lien capitaine</button> <button class="mini" data-capiregen="${r.id}" title="L'ancien lien capitaine ne marchera plus">Changer le lien</button></p>
+        <p class="aide">Ou invitez le capitaine par e-mail dans « Accès au club » (plus sûr : rien à transmettre).</p>` : ""}
       <h4>Matchs</h4><div id="matchs-${r.id}">Chargement…</div>
       <button class="btn sec" data-ajout="${r.id}">+ Ajouter un match</button>` : ""}
   </div>`;
@@ -194,6 +232,40 @@ async function stats() {
     ${L.length ? `<table class="stats"><tr><th>Jour</th><th>Tableau</th><th>Site du club</th><th>Écran TV</th><th>Saisie</th></tr>${L.map((j) => `<tr><td>${fmt(j)}</td>${P.map((p) => `<td>${jours[j][p] || 0}</td>`).join("")}</tr>`).join("")}</table>` : "<p>Pas encore de visite.</p>"}`;
 }
 
+// ───── accès au club : organisateurs et capitaines invités par e-mail ─────
+async function acces() {
+  const P = $("acces"); if (!P) return;
+  let L = []; try { L = await rpc("club_membres_liste", { p_cle: cle }); } catch (e) {}
+  const enc = R.filter((r) => r.statut !== "terminee");
+  P.innerHTML = `<h3>Accès au club</h3>
+    <p class="aide">Chaque organisateur ou capitaine se connecte avec sa propre adresse e-mail (code reçu par e-mail, sans mot de passe). Vous pouvez retirer un accès à tout moment.</p>
+    ${L.map((m) => `<div class="ligne-r"><span>${esc(m.email)}${m.moi ? " (vous)" : ""}<br><small>${m.role === "organisateur" ? "Organisateur" : "Capitaine · " + esc(m.rencontre || "")}${m.connecte ? "" : " · invitation en attente"}</small></span>
+      ${m.moi ? "" : `<button class="mini dang" data-retirer="${m.id}">Retirer</button>`}</div>`).join("") || `<p class="aide">Personne n'est encore connecté par e-mail.</p>`}
+    <h4>Inviter</h4>
+    <div class="grille2"><div><label class="l">Adresse e-mail</label><input class="t" id="a-mail" type="email" placeholder="prenom@exemple.fr"></div>
+      <div><label class="l">Rôle</label><select class="t" id="a-role"><option value="organisateur">Organisateur (tout le club)</option>
+        ${enc.map((r) => `<option value="${r.id}">Capitaine · ${esc(r.titre)} (${esc(jourFr(r.jour))})</option>`).join("")}</select></div></div>
+    <button class="btn sec" id="a-ok">Inviter</button>
+    ${S ? `<h4>Ancien lien organisateur</h4><p class="aide">Les liens organisateur envoyés avant les comptes donnent encore tous les droits à qui les possède. Coupez-les une fois que chaque organisateur se connecte par e-mail.</p>
+      <button class="btn sec dang" id="a-couper">Couper les anciens liens organisateur</button>`
+      : `<p class="aide"><b>Vous utilisez un lien organisateur.</b> <button class="lien" id="a-cx">Connectez-vous avec votre e-mail</button> pour sécuriser votre accès.</p><div id="cx"></div>`}`;
+  P.querySelectorAll("[data-retirer]").forEach((b) => (b.onclick = async () => { if (confirm("Retirer cet accès ?") && (await faire(() => rpc("club_retirer", { p_cle: cle, p_id: b.dataset.retirer }), "Accès retiré ✓"))) acces(); }));
+  $("a-ok").onclick = async () => {
+    const email = $("a-mail").value.trim(), v = $("a-role").value, capi = v !== "organisateur";
+    if (!(await faire(() => rpc("club_inviter", { p_cle: cle, p_email: email, p_role: capi ? "capitaine" : "organisateur", p_rencontre: capi ? v : null })))) return;
+    await acces();
+    const url = lien("admin.html", capi ? {} : { club: club.slug });
+    note("Invitation enregistrée ✓");
+    partager("Espace club", `Tu as accès à l'espace ${capi ? "capitaine" : "organisateur"} de ${club.nom} sur Suis mon match. Connecte-toi avec ${email} :`, url);
+  };
+  if ($("a-couper")) $("a-couper").onclick = async () => {
+    if (!confirm("Tous les anciens liens organisateur (favoris, messages) cesseront de fonctionner. Les personnes connectées par e-mail gardent leur accès. Continuer ?")) return;
+    const k = await faire(() => rpc("regenerer_cle", { p_cle: cle, p_type: "club" }), "Anciens liens coupés ✓");
+    if (k) cle = k;
+  };
+  if ($("a-cx")) $("a-cx").onclick = () => formConnexion($("cx"), { onOk: () => location.reload() });
+}
+
 // ───── branchements ─────
 function note(t) { const m = $("msg"); if (m) { m.textContent = t; clearTimeout(note.t); note.t = setTimeout(() => (m.textContent = ""), 4000); } }
 async function faire(f, ok) { try { const r = await f(); if (ok) note(ok); return r ?? true; } catch (e) { note("Erreur : " + erreurLisible(e)); return null; } }
@@ -211,6 +283,10 @@ function brancher() {
     await sauverMatch(b.dataset.ajout, null, n + 1, true);
   }));
   app.querySelectorAll("[data-capi]").forEach((b) => (b.onclick = () => partager("Lien capitaine", "Lien pour gérer la rencontre et saisir les scores :", lien("admin.html", { k: b.dataset.capi })).then((r) => r === "copie" && note("Lien copié ✓"))));
+  app.querySelectorAll("[data-capiregen]").forEach((b) => (b.onclick = async () => {
+    if (!confirm("L'ancien lien capitaine de cette rencontre ne fonctionnera plus. Continuer ?")) return;
+    if (await faire(() => rpc("regenerer_cle", { p_cle: cle, p_type: "rencontre", p_ref: b.dataset.capiregen }), "Nouveau lien capitaine créé ✓")) recharger();
+  }));
   const n = $("n-ok"); if (n) n.onclick = async () => {
     const id = await faire(() => rpc("admin_rencontre", { p_cle: cle, p_id: null, p_titre: $("n-titre").value || "Rencontre", p_type: $("n-type").value, p_camp0: $("n-c0").value, p_camp1: $("n-c1").value, p_jour: $("n-jour").value, p_statut: null }), "Rencontre créée ✓");
     if (id) { ouverte = id; recharger(); }
