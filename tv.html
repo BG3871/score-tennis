@@ -1,74 +1,12 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Score en direct · écran</title><link rel="stylesheet" href="style.css?v=4">
-<meta name="robots" content="noindex">
-<script src="vendor/supabase.js"></script>
-<script src="vendor/qrcode.js"></script>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎾</text></svg>">
-</head><body class="tv">
-<header class="tv-tete">
-  <div class="tv-titre" id="titre">Score en direct</div>
-  <div class="tv-equipes" id="equipes"></div>
-  <div class="tv-heure" id="heure"></div>
-</header>
-<main class="tv-grille" id="grille"></main>
-<footer class="tv-pied">
-  <div class="tv-sponsors" id="sponsors"></div>
-  <div class="tv-qr"><div id="qr"></div><span>Les scores<br>sur votre<br>téléphone</span></div>
-</footer>
-<div class="tv-etat" id="etat">Connexion…</div>
-<script type="module">
-import { esc, $, compterVisite } from "./common.js?v=4";
-import { slugClub, chargerClub, parCourt, totalRencontre, carteCourt, ecouterClub, lienClub } from "./club.js?v=4";
-const slug = slugClub();
-let D = null, timer = null;
-
-// QR code vers le tableau public, pour que le public suive sur son téléphone
-const qr = qrcode(0, "M"); qr.addData(lienClub("./", slug)); qr.make();
-$("qr").innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
-
-function rendu() {
-  $("titre").textContent = D.club.nom;
-  const r = D.rencontres.find((x) => x.statut === "en_cours" && x.type === "equipes" && x.camp0);
-  if (r) { const [a, b] = totalRencontre(r, D.matchs); $("equipes").innerHTML = `<span class="pill club">${esc(r.camp0)}</span><span class="total">${a} – ${b}</span><span class="pill vis">${esc(r.camp1 || "Visiteurs")}</span>`; }
-  else $("equipes").innerHTML = "";
-  const C = parCourt(D);
-  // à l'écran : les courts occupés d'abord ; les courts libres seulement s'il reste de la place
-  const occ = D.terrains.filter((t) => C[t.id]), libres = D.terrains.filter((t) => !C[t.id]);
-  const L = occ.length ? occ.concat(occ.length < 6 ? libres.slice(0, 6 - occ.length) : []) : D.terrains.slice(0, 6);
-  $("grille").style.setProperty("--n", L.length || 1);
-  $("grille").innerHTML = L.map((t) => carteCourt(t, C[t.id], D, { tv: true })).join("");
-  sponsors();
-}
-
-// Carrousel des partenaires : un partenaire à la fois, change toutes les 8 s
-let spIdx = 0, spCle = "";
-function sponsors() {
-  const L = (D.club.sponsors || []).filter((s) => s.nom || s.logo);
-  const cle = JSON.stringify(L);
-  if (cle === spCle) return; spCle = cle; spIdx = 0;
-  $("sponsors").innerHTML = L.length ? `<span class="tv-merci">Merci à nos partenaires</span>` + L.map((s, i) =>
-    `<div class="tv-sp${i === 0 ? " on" : ""}">${s.logo ? `<img src="${esc(s.logo)}" alt="${esc(s.nom)}">` : ""}<div><b>${esc(s.nom)}</b>${s.texte ? `<small>${esc(s.texte)}</small>` : ""}</div></div>`).join("") : "";
-}
-setInterval(() => {
-  const el = document.querySelectorAll(".tv-sp"); if (el.length < 2) return;
-  el[spIdx].classList.remove("on"); spIdx = (spIdx + 1) % el.length; el[spIdx].classList.add("on");
-}, 8000);
-
-function heure() { $("heure").textContent = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }); }
-heure(); setInterval(heure, 10000);
-
-async function charger() {
-  try {
-    const x = await chargerClub(slug);
-    if (!x) { $("etat").textContent = "Club introuvable"; return; }
-    const premier = !D; D = x; rendu(); $("etat").textContent = "";
-    if (premier) ecouterClub(D.club.id, () => { clearTimeout(timer); timer = setTimeout(charger, 400); });
-  } catch (e) { $("etat").textContent = "Connexion difficile, nouvel essai…"; }
-}
-charger();
-setInterval(charger, 30000);
-compterVisite(slug, "tv");
-// Un écran reste allumé toute la journée : on recharge la page chaque nuit vers 4 h pour repartir propre
-setInterval(() => { if (new Date().getHours() === 4 && performance.now() > 3600e3) location.reload(); }, 600e3);
-</script></body></html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Suis mon match</title>
+<script>
+// Le site a déménagé sur suismonmatch.com : on y renvoie en gardant la page, les paramètres (QR codes, liens)
+// et, pour la page joueur, la clé enregistrée sur ce téléphone (sinon elle resterait sur l'ancienne adresse).
+(function () {
+  var f = location.pathname.replace(/^\/score-tennis\/?/, ""), h = location.hash;
+  try { var k = JSON.parse(localStorage.getItem("smm-joueur") || "null"); if (k && (f === "joueur.html" || f === "joueur") && !h) h = "#cle=" + encodeURIComponent(k); } catch (e) {}
+  location.replace("https://suismonmatch.com/" + f + location.search + h);
+})();
+</script></head>
+<body><p>Le site a déménagé : <a href="https://suismonmatch.com/">suismonmatch.com</a></p></body></html>

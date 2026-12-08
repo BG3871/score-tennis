@@ -1,39 +1,12 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Équiper mon club · Suis mon match</title><link rel="stylesheet" href="style.css?v=4">
-<script src="vendor/supabase.js"></script>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎾</text></svg>">
-</head><body><div class="wrap saisie">
-<header class="top"><h1>Équiper mon club</h1><div class="sous">Suis mon match · les scores de vos courts en direct</div></header>
-<div id="app" class="carte">
-  <p>Créez l'espace de votre club : un QR code par court pour saisir le score, un tableau public en direct, un écran pour le club-house. Gratuit, sans compte.</p>
-  <label class="l">Nom du club</label><input class="t" id="nom" placeholder="ex. Tennis Club de Sautron">
-  <label class="l">Adresse du tableau (lettres, chiffres et tirets)</label><input class="t" id="slug" placeholder="ex. tc-sautron">
-  <p class="aide" id="apercu"></p>
-  <label class="l">Nombre de courts</label><input class="t" id="nb" type="number" min="1" max="60" value="4">
-  <button class="btn" id="ok">Créer l'espace du club</button>
-  <p class="msg" id="msg"></p>
-</div>
-</div>
-<script type="module">
-import { esc, $, lien, rpc, erreurLisible } from "./common.js?v=4";
-const versSlug = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
-let touche = false;
-$("nom").oninput = () => { if (!touche) $("slug").value = versSlug($("nom").value); apercu(); };
-$("slug").oninput = () => { touche = true; apercu(); };
-function apercu() { const s = versSlug($("slug").value); $("apercu").textContent = s ? "Tableau public : " + lien("./", { club: s }) : ""; }
-$("ok").onclick = async () => {
-  const slug = versSlug($("slug").value), nom = $("nom").value.trim();
-  if (nom.length < 2 || slug.length < 2) return ($("msg").textContent = "Indiquez le nom du club et une adresse.");
-  try {
-    const r = await rpc("creer_club", { p_nom: nom, p_slug: slug, p_nb_terrains: Math.max(1, Math.min(60, +$("nb").value || 4)) });
-    const admin = lien("admin.html", { k: r.cle }), pub = lien("./", { club: r.slug });
-    $("app").innerHTML = `<h3>C'est prêt ✓</h3>
-      <p><b>1. Gardez précieusement votre lien organisateur.</b> C'est votre seule clé : sans lui, impossible de gérer le club. Enregistrez-le dans vos favoris ou envoyez-le-vous par e-mail.</p>
-      <input class="t" readonly value="${esc(admin)}" onclick="this.select()">
-      <a class="btn" href="${esc(admin)}">Ouvrir l'espace organisateur</a>
-      <p><b>2. Imprimez les QR codes</b> depuis l'espace organisateur et affichez-en un sur chaque court.</p>
-      <p><b>3. Partagez le tableau public</b> : <a href="${esc(pub)}">${esc(pub)}</a></p>`;
-  } catch (e) { $("msg").textContent = erreurLisible(e); }
-};
-</script></body></html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Suis mon match</title>
+<script>
+// Le site a déménagé sur suismonmatch.com : on y renvoie en gardant la page, les paramètres (QR codes, liens)
+// et, pour la page joueur, la clé enregistrée sur ce téléphone (sinon elle resterait sur l'ancienne adresse).
+(function () {
+  var f = location.pathname.replace(/^\/score-tennis\/?/, ""), h = location.hash;
+  try { var k = JSON.parse(localStorage.getItem("smm-joueur") || "null"); if (k && (f === "joueur.html" || f === "joueur") && !h) h = "#cle=" + encodeURIComponent(k); } catch (e) {}
+  location.replace("https://suismonmatch.com/" + f + location.search + h);
+})();
+</script></head>
+<body><p>Le site a déménagé : <a href="https://suismonmatch.com/">suismonmatch.com</a></p></body></html>

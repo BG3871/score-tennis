@@ -1,75 +1,12 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Score en direct · Suis mon match</title><link rel="stylesheet" href="style.css?v=4">
-<link rel="manifest" href="manifest.webmanifest">
-<script src="vendor/supabase.js"></script>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎾</text></svg>">
-</head><body><div class="wrap">
-<header class="top"><h1 id="titre">Score en direct</h1><div id="rencontres"></div></header>
-<a class="retour" id="retour" hidden></a>
-<div id="courts"></div>
-<div id="avenir"></div>
-<div id="resultats"></div>
-<div class="etat" id="etat">Connexion…</div>
-<footer class="pied-appli"><b>Suis mon match</b> · <a href="joueur.html">Créer ma page joueur pour que mes proches suivent mes matchs</a> · <a href="nouveau-club.html">Équiper mon club</a></footer>
-</div>
-<script type="module">
-import { esc, $, local, compterVisite, jourFr, carteMatch } from "./common.js?v=4";
-import { slugClub, chargerClub, chargerResultats, matchsRencontre, parCourt, totalRencontre, nomsMatch, carteCourt, groupesSites, ecouterClub, lienClub } from "./club.js?v=4";
-const slug = slugClub();
-let D = null, timer = null;
-
-function rendu() {
-  const c = D.club;
-  document.title = c.nom + " · score en direct";
-  $("titre").textContent = c.nom;
-  // rencontres du jour : équipes et score en matchs gagnés
-  $("rencontres").innerHTML = D.rencontres.filter((r) => r.statut === "en_cours").map((r) => {
-    if (r.type !== "equipes" || !r.camp0) return `<div class="sous">${esc(r.titre)}</div>`;
-    const [a, b] = totalRencontre(r, D.matchs);
-    return `<div class="sous">${esc(r.titre)}</div><div class="equipes"><span class="pill club">${esc(r.camp0)}</span><span class="total">${a} – ${b}</span><span class="pill vis">${esc(r.camp1 || "Visiteurs")}</span></div>`;
-  }).join("");
-  const C = parCourt(D), mes = (local.get("smm-courts", {})[slug]) || {};
-  $("courts").innerHTML = groupesSites(D).map((g) => `${g.nom ? `<h2 class="site">${esc(g.nom)}</h2>` : ""}<div class="grille">${
-    g.terrains.map((t) => {
-      const k = mes[t.num];
-      return carteCourt(t, C[t.id], D, k ? { lien: `saisie.html?k=${encodeURIComponent(k)}`, classe: "mien", pied: '<span class="saisir">✎ Saisir le score</span>' } : {});
-    }).join("")}</div>`).join("");
-  // matchs prévus pas encore sur un court
-  const av = D.matchs.filter((m) => !m.terrain_id && m.statut !== "termine" && !m.masque && m.rencontre_id);
-  $("avenir").innerHTML = av.length ? `<h2 class="site">À venir</h2><div class="grille">${av.map((m) => {
-    const { noms, sous } = nomsMatch(m, D.rencontres);
-    return carteMatch(m, { titre: esc(m.libelle || "Match"), noms, sous });
-  }).join("")}</div>` : "";
-  const d = local.get("smm-dernier-court", null), r = $("retour");
-  if (d && d.club === slug && mes[d.num]) { r.hidden = false; r.href = `saisie.html?k=${encodeURIComponent(mes[d.num])}`; r.textContent = `← Revenir à mon court ${d.num}`; } else r.hidden = true;
-}
-
-// Résultats des rencontres passées (chargés une fois, détail à la demande)
-async function resultats() {
-  const L = await chargerResultats(D.club.id);
-  if (!L.length) return;
-  $("resultats").innerHTML = `<h2 class="site">Résultats</h2>${L.map((r) => `<details class="carte histo" data-id="${r.id}"><summary><b>${esc(r.titre)}</b> · ${esc(jourFr(r.jour))}${r.camp0 ? ` · ${esc(r.camp0)} contre ${esc(r.camp1)}` : ""}</summary><div class="grille" style="margin-top:10px">Chargement…</div></details>`).join("")}`;
-  $("resultats").querySelectorAll("details").forEach((el) => el.addEventListener("toggle", async () => {
-    if (!el.open || el.dataset.ok) return; el.dataset.ok = 1;
-    const ms = await matchsRencontre(el.dataset.id), r = L.find((x) => x.id === el.dataset.id);
-    const [a, b] = totalRencontre(r, ms);
-    el.querySelector(".grille").innerHTML = (r.type === "equipes" && r.camp0 ? `<p style="grid-column:1/-1;margin:0"><b>${esc(r.camp0)} ${a} – ${b} ${esc(r.camp1)}</b></p>` : "") +
-      ms.map((m) => { const x = nomsMatch(m, [r]); return carteMatch(m, { titre: esc(m.libelle || "Match"), noms: x.noms, sous: x.sous }); }).join("");
-  }));
-}
-
-async function charger() {
-  try {
-    const x = await chargerClub(slug);
-    if (!x) { $("etat").textContent = "Club introuvable. Vérifiez l'adresse."; return; }
-    const premier = !D; D = x; rendu();
-    $("etat").textContent = "En direct · mis à jour automatiquement";
-    if (premier) { resultats(); ecouterClub(D.club.id, () => { clearTimeout(timer); timer = setTimeout(charger, 400); }); }
-  } catch (e) { $("etat").textContent = "Connexion difficile, nouvel essai…"; }
-}
-charger();
-compterVisite(slug, "tableau");
-setInterval(charger, 30000);   // filet de sécurité si le temps réel décroche
-document.addEventListener("visibilitychange", () => { if (!document.hidden) charger(); });
-</script></body></html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Suis mon match</title>
+<script>
+// Le site a déménagé sur suismonmatch.com : on y renvoie en gardant la page, les paramètres (QR codes, liens)
+// et, pour la page joueur, la clé enregistrée sur ce téléphone (sinon elle resterait sur l'ancienne adresse).
+(function () {
+  var f = location.pathname.replace(/^\/score-tennis\/?/, ""), h = location.hash;
+  try { var k = JSON.parse(localStorage.getItem("smm-joueur") || "null"); if (k && (f === "joueur.html" || f === "joueur") && !h) h = "#cle=" + encodeURIComponent(k); } catch (e) {}
+  location.replace("https://suismonmatch.com/" + f + location.search + h);
+})();
+</script></head>
+<body><p>Le site a déménagé : <a href="https://suismonmatch.com/">suismonmatch.com</a></p></body></html>

@@ -1,96 +1,12 @@
 <!doctype html>
-<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Suis mon match</title><link rel="stylesheet" href="style.css?v=4">
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icone-192.png">
-<meta name="theme-color" content="#0f3d2e">
-<script src="vendor/supabase.js"></script>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎾</text></svg>">
-</head><body><div class="wrap saisie">
-<header class="top"><div class="sous">Suis mon match</div><h1 id="titre">…</h1></header>
-<div id="direct"></div>
-<div id="alertes"></div>
-<div id="avenir"></div>
-<div id="histo"></div>
-<div class="etat" id="etat">Connexion…</div>
-<footer class="pied-appli"><a href="joueur.html">Créer ma propre page</a></footer>
-</div>
-<script type="module">
-// Page publique d'un joueur : ?p=pseudo (page privée : &v=CLE_VUE). Ce que ses proches gardent en favori.
-import { sb, esc, $, param, rpc, carteMatch, ilYa, gagnantMatch, partager, lien, CLUB_DEFAUT } from "./common.js?v=4";
-import { VAPID_PUBLIC } from "./config.js";
-const pseudo = (param("p") || "").toLowerCase(), vue = param("v") || "";
-let P = null, canal = null, ids = "";
-
-const titreMatch = (m) => esc([m.contexte, m.club ? m.club.nom + (m.terrain ? " · court " + m.terrain.num + (m.terrain.nom ? " " + m.terrain.nom : "") : "") : m.lieu].filter(Boolean).join(" · ") || "Match");
-// le joueur toujours sur la première ligne
-const vu = (m) => (m.camp_joueur === 1 ? { ...m, camp0: m.camp1, camp1: m.camp0, sets: m.sets.map(([a, b]) => [b, a]), service: m.service == null ? null : 1 - m.service } : m);
-
-function rendu() {
-  const j = P.joueur, M = P.matchs;
-  document.title = j.nom + " · Suis mon match"; $("titre").textContent = j.nom;
-  const live = M.filter((m) => m.statut === "en_cours" || m.statut === "interrompu");
-  const av = M.filter((m) => m.statut === "attente").sort((a, b) => (a.heure_prevue || a.created_at).localeCompare(b.heure_prevue || b.created_at));
-  const fin = M.filter((m) => m.statut === "termine");
-  const lienClub = (m) => m.club ? `<a href="${esc(lien("./", m.club.slug === CLUB_DEFAUT ? {} : { club: m.club.slug }))}">Tous les courts du club →</a>` : "";
-  $("direct").innerHTML = live.length ? live.map((m) => `<div class="direct">${carteMatch(vu(m), { titre: (m.statut === "en_cours" ? '<span class="pastille"></span> En direct · ' : "") + titreMatch(m), pied: "Mis à jour " + ilYa(m.updated_at) + (m.club ? " · " + lienClub(m) : "") })}</div>`).join("")
-    : `<div class="carte centre"><b>Pas de match en cours</b><p class="aide">${av.length ? "Prochain match ci-dessous." : "Revenez pendant son prochain match : le score s'affichera ici en direct."}</p></div>`;
-  $("avenir").innerHTML = av.length ? `<h2 class="site">À venir</h2>${av.map((m) => carteMatch(vu(m), { titre: titreMatch(m), pied: m.heure_prevue ? new Date(m.heure_prevue).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "" })).join("")}` : "";
-  const bilan = fin.reduce((b, m) => { const g = gagnantMatch(m); if (g >= 0) b[g === (m.camp_joueur ?? 0) ? 0 : 1]++; return b; }, [0, 0]);
-  $("histo").innerHTML = fin.length ? `<h2 class="site">Derniers matchs · ${bilan[0]} V · ${bilan[1]} D</h2><div class="grille">${fin.slice(0, 20).map((m) => carteMatch(vu(m), { titre: titreMatch(m), pied: ilYa(m.termine_at || m.updated_at) })).join("")}</div>` : "";
-  // temps réel sur les matchs affichés (pages publiques) ; les pages privées se rafraîchissent toutes les 15 s
-  const nIds = M.filter((m) => m.statut !== "termine").map((m) => m.id).join(",");
-  if (j.publique && nIds !== ids) {
-    ids = nIds; if (canal) sb.removeChannel(canal);
-    if (ids) canal = sb.channel("joueur-" + j.id).on("postgres_changes", { event: "UPDATE", schema: "public", table: "matchs", filter: `id=in.(${ids})` }, () => charger()).subscribe();
-  }
-}
-
-// ───── alertes (notifications du navigateur) ─────
-const pushOk = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
-const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent), autonome = matchMedia("(display-mode: standalone)").matches || navigator.standalone;
-const b64 = (s) => { const p = "=".repeat((4 - (s.length % 4)) % 4), r = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...r].map((c) => c.charCodeAt(0))); };
-async function alertes() {
-  const nom = P.joueur.nom, el = $("alertes");
-  const partagerBtn = `<button class="btn sec" id="pp">Partager cette page</button>`;
-  if (!pushOk) {
-    el.innerHTML = `<div class="carte"><b>Être prévenu des matchs de ${esc(nom)}</b><p class="aide">${iOS && !autonome ? "Sur iPhone : touchez Partager puis « Sur l'écran d'accueil », ouvrez la page depuis l'icône, puis activez les alertes." : "Ce navigateur ne permet pas les alertes. Gardez cette page en favori."}</p>${partagerBtn}</div>`;
-  } else {
-    const reg = await navigator.serviceWorker.register("sw.js");
-    let abo = await reg.pushManager.getSubscription();
-    const actif = abo && local.get("smm-alertes", []).includes(pseudo);
-    el.innerHTML = `<div class="carte"><b>${actif ? "🔔 Alertes activées" : "Être prévenu des matchs de " + esc(nom)}</b>
-      <p class="aide">${actif ? "Vous recevez une alerte au début du match, à chaque set et à la fin." : "Une alerte au début du match, à chaque set et à la fin. Sans compte, désactivable à tout moment."}</p>
-      <div class="duo"><button class="btn ${actif ? "sec" : ""}" id="al">${actif ? "Désactiver les alertes" : "🔔 Me prévenir"}</button>${partagerBtn}</div></div>`;
-    $("al").onclick = async () => {
-      try {
-        if (actif) {
-          if (abo) await rpc("push_desabonner", { p_pseudo: pseudo, p_endpoint: abo.endpoint });
-          local.set("smm-alertes", local.get("smm-alertes", []).filter((x) => x !== pseudo));
-        } else {
-          if ((await Notification.requestPermission()) !== "granted") return alert("Les notifications sont bloquées pour ce site dans les réglages du navigateur.");
-          abo = abo || (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64(VAPID_PUBLIC) }));
-          const k = abo.toJSON().keys;
-          await rpc("push_abonner", { p_pseudo: pseudo, p_vue: vue, p_endpoint: abo.endpoint, p_p256dh: k.p256dh, p_auth: k.auth });
-          local.set("smm-alertes", [...new Set([...local.get("smm-alertes", []), pseudo])]);
-        }
-        alertes();
-      } catch (e) { alert("Impossible d'activer les alertes : " + (e.message || e)); }
-    };
-  }
-  $("pp").onclick = () => partager(nom + " · Suis mon match", `Suivez les matchs de ${nom} en direct :`, location.href);
-}
-const local = { get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
-
-async function charger() {
-  try {
-    const x = await rpc("page_joueur", { p_pseudo: pseudo, p_vue: vue });
-    if (!x) { $("titre").textContent = "Page introuvable"; $("etat").textContent = "Vérifiez le lien (une page privée a besoin de son lien complet)."; return; }
-    const premier = !P; P = x; rendu();
-    if (premier) alertes();
-    $("etat").textContent = "Mis à jour automatiquement";
-  } catch (e) { $("etat").textContent = "Connexion difficile, nouvel essai…"; }
-}
-if (!pseudo) $("titre").textContent = "Lien incomplet"; else { charger(); setInterval(charger, 15000); }
-document.addEventListener("visibilitychange", () => { if (!document.hidden && pseudo) charger(); });
-</script></body></html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Suis mon match</title>
+<script>
+// Le site a déménagé sur suismonmatch.com : on y renvoie en gardant la page, les paramètres (QR codes, liens)
+// et, pour la page joueur, la clé enregistrée sur ce téléphone (sinon elle resterait sur l'ancienne adresse).
+(function () {
+  var f = location.pathname.replace(/^\/score-tennis\/?/, ""), h = location.hash;
+  try { var k = JSON.parse(localStorage.getItem("smm-joueur") || "null"); if (k && (f === "joueur.html" || f === "joueur") && !h) h = "#cle=" + encodeURIComponent(k); } catch (e) {}
+  location.replace("https://suismonmatch.com/" + f + location.search + h);
+})();
+</script></head>
+<body><p>Le site a déménagé : <a href="https://suismonmatch.com/">suismonmatch.com</a></p></body></html>

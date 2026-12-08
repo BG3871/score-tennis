@@ -1,5 +1,5 @@
 // Données d'un club pour le tableau public et l'écran TV : courts, matchs du moment, rencontres.
-import { sb, param, CLUB_DEFAUT, gagnantMatch, carteMatch, esc, ilYa, lien } from "./common.js?v=4";
+import { sb, param, CLUB_DEFAUT, gagnantMatch, carteMatch, esc, ilYa, lien } from "./common.js?v=5";
 
 export const slugClub = () => (param("club") || CLUB_DEFAUT).toLowerCase();
 const RECENT_H = 6;   // un match terminé reste affiché sur son court pendant 6 h (puis il passe dans les résultats)
