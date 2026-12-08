@@ -1,6 +1,6 @@
 // Éditeur de score commun : page du court (QR code), saisie déléguée et espace joueur.
 // Le score est enregistré dans le match ; le tableau du club et la page du joueur se mettent à jour seuls.
-import { sb, esc, nbSets, FORMATS, STATUTS, notifier, erreurLisible } from "./common.js?v=4";
+import { sb, esc, nbSets, FORMATS, STATUTS, notifier, erreurLisible } from "./common.js?v=5";
 
 // el : conteneur · m : match · cle : clé qui donne le droit de saisir
 // opts : { titres:[t0,t1] (noms des équipes), editerNoms:true, surFin(m) }

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>Saisie du score · Suis mon match</title><link rel="stylesheet" href="style.css?v=4">
+<title>Saisie du score · Suis mon match</title><link rel="stylesheet" href="style.css?v=5">
 <link rel="manifest" href="manifest.webmanifest">
 <script src="vendor/supabase.js"></script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎾</text></svg>">
@@ -15,8 +15,8 @@
 //  · QR code du court : ?k=CLE (anciens QR : ?c=N&k=CLE, toujours valides)
 //  · saisie déléguée par un joueur : ?d=CLE
 //  · match d'un joueur depuis son espace : ?m=ID (clé du joueur enregistrée sur ce téléphone)
-import { sb, esc, $, param, lien, rpc, erreurLisible, cleJoueur, local, compterVisite, FORMATS, CLUB_DEFAUT } from "./common.js?v=4";
-import { monterEditeur } from "./editeur.js?v=4";
+import { sb, esc, $, param, lien, rpc, erreurLisible, cleJoueur, local, compterVisite, FORMATS, CLUB_DEFAUT } from "./common.js?v=5";
+import { monterEditeur } from "./editeur.js?v=5";
 const kTerrain = param("k"), kDeleg = param("d"), idMatch = param("m"), jk = cleJoueur();
 const app = $("app");
 let ed = null;

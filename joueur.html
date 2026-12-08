@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mon espace · Suis mon match</title><link rel="stylesheet" href="style.css?v=4">
+<title>Mon espace · Suis mon match</title><link rel="stylesheet" href="style.css?v=5">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="robots" content="noindex">
 <script src="vendor/supabase.js"></script>
@@ -12,39 +12,70 @@
 <p class="msg" id="msg"></p>
 </div>
 <script type="module">
-// Espace du joueur. Le compte = une clé gardée sur ce téléphone (pas de mot de passe).
-// Le « lien personnel » joueur.html#cle=… permet de retrouver son espace sur un autre appareil.
-import { esc, $, lien, rpc, erreurLisible, local, cleJoueur, carteMatch, partager, FORMATS, STATUTS, gagnantMatch, ilYa } from "./common.js?v=4";
+// Espace du joueur. Connexion par code reçu par e-mail : le compte retrouve la page sur tout appareil.
+// Les pages créées avant les comptes (clé gardée sur le téléphone, lien joueur.html#cle=…) sont rattachées
+// au compte à la première connexion.
+import { esc, $, lien, rpc, erreurLisible, local, cleJoueur, carteMatch, partager, FORMATS, STATUTS, gagnantMatch, ilYa } from "./common.js?v=5";
+import { session, deconnexion, formConnexion } from "./compte.js?v=5";
 const app = $("app");
 const h = new URLSearchParams(location.hash.slice(1));
 if (h.get("cle")) { local.set("smm-joueur", h.get("cle")); history.replaceState(null, "", location.pathname); }
-let jk = cleJoueur(), M = null;
+let jk = cleJoueur(), M = null, S = null, EMAIL = "";
 const note = (t) => { $("msg").textContent = t; clearTimeout(note.t); note.t = setTimeout(() => ($("msg").textContent = ""), 5000); };
 const versPseudo = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30);
 const maPage = () => lien("j.html", { p: M.joueur.pseudo, v: M.joueur.publique ? "" : M.vue });
 const lienPerso = () => new URL("joueur.html#cle=" + encodeURIComponent(jk), location.href).href;
+const erreurPage = (e) => (app.innerHTML = `<div class="carte">${esc(erreurLisible(e))} <button class="btn" onclick="location.reload()">Réessayer</button></div>`);
 
 async function init() {
-  if (!jk) return inscription();
+  S = await session();
+  let avert = "";
+  if (S) {
+    let acc; try { acc = await rpc("mes_acces"); } catch (e) { return erreurPage(e); }
+    EMAIL = acc.email || "";
+    if (acc.joueur) { jk = acc.joueur.cle; local.set("smm-joueur", jk); }
+    else if (jk) {
+      try { await rpc("lier_joueur", { p_cle: jk }); note("Votre page est maintenant rattachée à votre compte ✓"); }
+      catch (e) { local.del("smm-joueur"); jk = null; avert = /cle invalide/.test(e.message || "") ? "" : erreurLisible(e); }
+    }
+    if (!jk) return inscription(avert);
+  } else if (!jk) return accueil();
   try { M = await rpc("moi", { p_cle: jk }); }
   catch (e) {
-    if (/cle invalide/.test(e.message || "")) { local.del("smm-joueur"); jk = null; return inscription("Ce compte n'existe plus sur ce téléphone."); }
-    app.innerHTML = `<div class="carte">${esc(erreurLisible(e))} <button class="btn" onclick="location.reload()">Réessayer</button></div>`; return;
+    if (/cle invalide/.test(e.message || "")) { local.del("smm-joueur"); jk = null; return S ? inscription() : accueil("Cette page n'est plus accessible depuis ce téléphone. Connectez-vous pour la retrouver."); }
+    return erreurPage(e);
   }
   espace();
 }
 
-// ───── création du compte ─────
+// ───── connexion (pas encore de compte sur ce téléphone) ─────
+function accueil(avert) {
+  $("titre").textContent = "Suis mon match"; $("sous").textContent = "Vos proches suivent votre match en direct";
+  app.innerHTML = `${avert ? `<div class="carte">${esc(avert)}</div>` : ""}
+    <div class="carte"><p>Une page à votre nom, que vos amis et votre famille gardent en favori : ils y voient votre match en cours, en direct, où que vous jouiez.</p>
+    <b>Créer ma page ou me connecter</b><div id="cx"></div></div>
+    <details class="carte"><summary><b>J'ai un ancien lien personnel</b></summary><p class="aide">Pages créées avant les comptes : collez le lien enregistré à la création. Vous pourrez ensuite la rattacher à votre adresse e-mail.</p>
+    <input class="t" id="lp" placeholder="https://…/joueur.html#cle=…"><button class="btn sec" id="lpok">Retrouver ma page</button></details>`;
+  formConnexion($("cx"), { onOk: init });
+  brancherLienPerso();
+}
+function brancherLienPerso() {
+  const b = $("lpok"); if (!b) return;
+  b.onclick = () => { const m = $("lp").value.match(/cle=([a-f0-9]+)/); if (!m) return note("Ce lien ne contient pas de clé."); local.set("smm-joueur", m[1]); jk = m[1]; init(); };
+}
+
+// ───── création de la page (connecté, sans page) ─────
 function inscription(avert) {
-  $("titre").textContent = "Créer ma page";
+  $("titre").textContent = "Créer ma page"; $("sous").textContent = EMAIL ? "Connecté : " + EMAIL : "";
   app.innerHTML = `${avert ? `<div class="carte">${esc(avert)}</div>` : ""}<div class="carte">
     <p>Une page à votre nom, que vos amis et votre famille gardent en favori : ils y voient votre match en cours, en direct, où que vous jouiez.</p>
     <label class="l">Votre nom, tel qu'il s'affiche</label><input class="t" id="nom" placeholder="ex. Bruno G.">
     <label class="l">Adresse de votre page (lettres, chiffres, tirets)</label><input class="t" id="ps" placeholder="ex. bruno-g">
     <p class="aide" id="ap"></p>
     <button class="btn" id="ok">Créer ma page</button></div>
-    <details class="carte"><summary><b>J'ai déjà une page</b></summary><p class="aide">Collez votre lien personnel (celui que vous avez enregistré à la création).</p>
-    <input class="t" id="lp" placeholder="https://…/joueur.html#cle=…"><button class="btn sec" id="lpok">Retrouver mon espace</button></details>`;
+    <details class="carte"><summary><b>J'ai déjà une page créée sans compte</b></summary><p class="aide">Collez le lien personnel enregistré à la création : la page sera rattachée à votre compte.</p>
+    <input class="t" id="lp" placeholder="https://…/joueur.html#cle=…"><button class="btn sec" id="lpok">Rattacher ma page</button></details>
+    <p class="aide clair"><button class="lien" id="sortir">Se déconnecter</button></p>`;
   let touche = false;
   const ap = () => ($("ap").textContent = $("ps").value ? "Votre page : " + lien("j.html", { p: versPseudo($("ps").value) }) : "");
   $("nom").oninput = () => { if (!touche) $("ps").value = versPseudo($("nom").value); ap(); };
@@ -55,8 +86,10 @@ function inscription(avert) {
     try { jk = await rpc("creer_joueur", { p_pseudo: ps, p_nom: nom }); local.set("smm-joueur", jk); M = await rpc("moi", { p_cle: jk }); espace(true); }
     catch (e) { note(erreurLisible(e)); }
   };
-  $("lpok").onclick = () => { const m = $("lp").value.match(/cle=([a-f0-9]+)/); if (!m) return note("Ce lien ne contient pas de clé."); local.set("smm-joueur", m[1]); jk = m[1]; init(); };
+  brancherLienPerso();
+  $("sortir").onclick = sortir;
 }
+async function sortir() { await deconnexion(); local.del("smm-joueur"); jk = null; S = null; M = null; accueil("Vous êtes déconnecté."); }
 
 // ───── espace ─────
 function espace(nouveau) {
@@ -67,8 +100,8 @@ function espace(nouveau) {
   const finis = M.matchs.filter((m) => m.confirme !== false && m.statut === "termine");
   const bilan = finis.reduce((b, m) => { const g = gagnantMatch(m); if (g >= 0) b[g === (m.mon_camp ?? 0) ? 0 : 1]++; return b; }, [0, 0]);
   app.innerHTML = `
-    ${nouveau ? `<div class="carte important"><b>Enregistrez votre lien personnel</b><p class="aide">Il vous permet de retrouver votre espace sur un autre téléphone. Gardez-le pour vous : il donne le droit de saisir vos scores.</p>
-      <input class="t" readonly value="${esc(lienPerso())}" onclick="this.select()"><button class="btn sec" id="cp">Copier le lien</button></div>` : ""}
+    ${nouveau ? `<div class="carte"><b>Votre page est prête ✓</b><p class="aide">Elle est rattachée à ${esc(EMAIL)} : pour la retrouver sur un autre appareil, il suffit de vous connecter avec cette adresse.</p></div>` : ""}
+    ${S ? "" : `<div class="carte important"><b>Sécurisez votre page</b><p class="aide">Pour l'instant, elle n'est enregistrée que sur ce téléphone. Rattachez-la à votre adresse e-mail pour la retrouver partout et ne pas la perdre.</p><div id="cx"></div></div>`}
     <div class="carte"><b>Votre page à partager</b><p class="aide">Envoyez-la une fois à vos proches (groupe WhatsApp, SMS) : elle montrera toujours votre match du moment.</p>
       <button class="btn" id="part">📣 Prévenir mes proches</button></div>
     ${demandes.length ? `<div class="carte"><b>Matchs ajoutés par un club</b><p class="aide">Un capitaine vous a inscrit. Les afficher sur votre page ?</p>
@@ -91,7 +124,10 @@ function espace(nouveau) {
       <label class="case"><input type="checkbox" id="r-pub" ${j.publique ? "checked" : ""}> Page publique (sinon, visible seulement avec le lien privé)</label>
       <label class="case"><input type="checkbox" id="r-clubs" ${j.autorise_clubs ? "checked" : ""}> Les capitaines et clubs peuvent ajouter mes matchs à ma page sans me demander</label>
       <button class="btn sec" id="r-ok">Enregistrer</button>
-      <p class="aide">Lien personnel (pour retrouver cet espace ailleurs) :</p><input class="t" readonly value="${esc(lienPerso())}" onclick="this.select()">
+      ${M.joueur.publique ? "" : `<button class="btn sec" id="r-vue">Changer le lien privé (l'ancien ne marchera plus)</button>`}
+      ${S ? `<p class="aide">Connecté avec <b>${esc(EMAIL)}</b>.</p>
+        <div class="duo"><button class="btn sec" id="r-sortir">Se déconnecter</button><button class="btn sec" id="r-autres">Déconnecter les autres appareils</button></div>`
+        : `<p class="aide">Lien personnel (pour retrouver cet espace ailleurs, tant que la page n'est pas rattachée à un e-mail) :</p><input class="t" readonly value="${esc(lienPerso())}" onclick="this.select()">`}
       <button class="btn sec dang" id="r-supr">Supprimer ma page et mon historique</button></details>`;
   brancher();
 }
@@ -109,7 +145,13 @@ function blocActif(m) {
 }
 
 function brancher() {
-  const cp = $("cp"); if (cp) cp.onclick = () => navigator.clipboard.writeText(lienPerso()).then(() => note("Lien copié ✓"), () => note("Copiez le lien à la main."));
+  if ($("cx")) formConnexion($("cx"), { bouton: "Recevoir un code", onOk: init });
+  if ($("r-sortir")) $("r-sortir").onclick = sortir;
+  if ($("r-autres")) $("r-autres").onclick = async () => {
+    if (!confirm("Les téléphones et ordinateurs où votre page est ouverte sans être connectés à votre compte n'y auront plus accès. Continuer ?")) return;
+    try { jk = await rpc("regenerer_cle", { p_cle: jk, p_type: "joueur" }); local.set("smm-joueur", jk); note("C'est fait ✓ Seuls vos appareils connectés gardent l'accès."); } catch (e) { note(erreurLisible(e)); }
+  };
+  if ($("r-vue")) $("r-vue").onclick = () => confirm("L'ancien lien privé de votre page ne fonctionnera plus. Il faudra renvoyer le nouveau à vos proches. Continuer ?") && action(() => rpc("regenerer_cle", { p_cle: jk, p_type: "vue" }), "Nouveau lien privé créé ✓ Utilisez « Prévenir mes proches » pour l'envoyer.");
   $("part").onclick = () => partager("Suis mon match", `Suivez mes matchs de tennis en direct :`, maPage()).then((r) => r === "copie" && note("Lien copié ✓ Collez-le dans votre groupe."));
   app.querySelectorAll("[data-part]").forEach((b) => (b.onclick = () => {
     const m = M.matchs.find((x) => x.id === b.dataset.part);
@@ -135,7 +177,7 @@ function brancher() {
   $("r-ok").onclick = () => action(() => rpc("joueur_reglages", { p_cle: jk, p_nom: $("r-nom").value, p_publique: $("r-pub").checked, p_autorise_clubs: $("r-clubs").checked }), "Réglages enregistrés ✓");
   $("r-supr").onclick = async () => {
     if (!confirm("Supprimer définitivement votre page, vos matchs personnels et vos abonnés ?")) return;
-    try { await rpc("joueur_supprimer", { p_cle: jk }); local.del("smm-joueur"); jk = null; inscription("Votre page a été supprimée."); } catch (e) { note(erreurLisible(e)); }
+    try { await rpc("joueur_supprimer", { p_cle: jk }); local.del("smm-joueur"); jk = null; S ? inscription("Votre page a été supprimée.") : accueil("Votre page a été supprimée."); } catch (e) { note(erreurLisible(e)); }
   };
 }
 async function action(f, ok) {
