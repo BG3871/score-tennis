@@ -10,14 +10,29 @@ Côté club (un espace par club, `?club=adresse` ; sans paramètre : le club his
 - `index.html` : tableau public du club, par site, avec rencontres en cours, matchs à venir et résultats.
 - `saisie.html?k=CLE` : page d'un court, ouverte par son QR code (les anciens QR `?c=N&k=CLE` restent valables).
   Démarrer un match, saisir le score, « c'est moi » pour un joueur inscrit, afficher son match sur ce court.
-- `admin.html?k=CLE` : organisateur (clé du club) ou capitaine (clé d'une rencontre) : rencontres, matchs,
-  courts, sites, QR codes, partenaires, fréquentation.
+- `admin.html` : espace club, connexion par e-mail (`?club=adresse`) ; organisateur ou capitaine invité :
+  rencontres, matchs, courts, sites, QR codes, partenaires, fréquentation, accès (invitations, retrait, coupure
+  des anciens liens). Les anciens liens `admin.html?k=CLE` restent acceptés tant qu'ils ne sont pas coupés.
 - `tv.html` : écran du club-house. `nouveau-club.html` : créer l'espace d'un nouveau club.
 
 Côté joueur
-- `joueur.html` : espace du joueur (compte = clé gardée sur le téléphone, lien personnel `joueur.html#cle=…`).
+- `joueur.html` : espace du joueur, connexion par code reçu par e-mail (`compte.js`, Supabase Auth). Les pages
+  créées avant les comptes (clé sur le téléphone, lien `joueur.html#cle=…`) sont rattachées à la première connexion.
   Créer un match, saisir, confier la saisie (`saisie.html?d=CLE`), prévenir ses proches, historique, réglages.
 - `j.html?p=pseudo` : page publique du joueur (page privée : `&v=CLE`), avec alertes du navigateur.
+
+## Hébergement
+
+https://suismonmatch.com : Cloudflare Pages (projet `suismonmatch`, branche `main`, aucun build).
+La branche `gh-pages` (ancienne adresse bg3871.github.io/score-tennis) ne contient plus que des pages de redirection
+vers suismonmatch.com, plus `vendor/` (chargé par le bloc WordPress du club) : ne pas la supprimer.
+
+## Comptes
+
+Connexion sans mot de passe : code à usage unique envoyé par e-mail (Supabase Auth, SMTP Brevo, expéditeur
+noreply@suismonmatch.com). Un compte retrouve ses clés (`mes_acces`) : page joueur (`joueurs.user_id`), clubs et
+rencontres (`club_membres`, invitations par e-mail). Les fonctions d'écriture vérifient toujours une clé ;
+`regenerer_cle` coupe les anciens liens. Voir `supabase/2026-12-08-d-comptes.sql`.
 
 ## Données (Supabase, projet `score-tennis`)
 
