@@ -1,6 +1,6 @@
 // Éditeur de score commun : page du court (QR code), saisie déléguée et espace joueur.
 // Le score est enregistré dans le match ; le tableau du club et la page du joueur se mettent à jour seuls.
-import { sb, esc, nbSets, FORMATS, STATUTS, notifier, erreurLisible } from "./common.js?v=5";
+import { sb, esc, nbSets, FORMATS, STATUTS, notifier, erreurLisible } from "./common.js?v=6";
 
 // el : conteneur · m : match · cle : clé qui donne le droit de saisir
 // opts : { titres:[t0,t1] (noms des équipes), editerNoms:true, surFin(m) }
@@ -16,9 +16,9 @@ export function monterEditeur(el, m, cle, opts = {}) {
     <div class="statut ok" id="ed-st">Score enregistré ✓</div>
     <div class="carte">
       <div class="service"><span class="n">Service</span>
-        <button class="srv club ${m.service === 0 ? "on" : ""}" data-srv="0">🎾 ${esc(m.camp0 || titres[0])}</button>
-        <button class="srv vis ${m.service === 1 ? "on" : ""}" data-srv="1">🎾 ${esc(m.camp1 || titres[1])}</button></div>
-      <div class="entetes"><span class="n"></span><span style="color:var(--club)">${esc(m.camp0 || titres[0])}</span><span style="color:var(--vis)">${esc(m.camp1 || titres[1])}</span></div>
+        <button class="srv club ${m.service === 0 ? "on" : ""}" data-srv="0"><span class="balle" aria-hidden="true"></span>${esc(m.camp0 || titres[0])}</button>
+        <button class="srv vis ${m.service === 1 ? "on" : ""}" data-srv="1"><span class="balle" aria-hidden="true"></span>${esc(m.camp1 || titres[1])}</button></div>
+      <div class="entetes"><span class="n"></span><span style="color:var(--club)">${esc(m.camp0 || titres[0])}</span><span style="color:var(--terre-fonce)">${esc(m.camp1 || titres[1])}</span></div>
       ${m.sets.slice(0, n).map((s, i) => `<div class="set"><span class="n">${i === 2 && m.format === "2sets_stb" ? "Super<br><small>tie-break</small>" : "Set " + (i + 1)}</span>
         <div class="cpt club"><button data-s="${i}" data-k="0" data-d="-1" aria-label="moins">−</button><span>${s[0]}</span><button data-s="${i}" data-k="0" data-d="1" aria-label="plus">+</button></div>
         <div class="cpt vis"><button data-s="${i}" data-k="1" data-d="-1" aria-label="moins">−</button><span>${s[1]}</span><button data-s="${i}" data-k="1" data-d="1" aria-label="plus">+</button></div></div>`).join("")}

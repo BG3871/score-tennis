@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Organisateur · Suis mon match</title><link rel="stylesheet" href="style.css?v=5">
+<title>Organisateur · Suis mon match</title><link rel="stylesheet" href="style.css?v=6">
 <script src="vendor/supabase.js"></script>
 <meta name="robots" content="noindex">
 <script src="vendor/qrcode.js"></script>
@@ -16,8 +16,8 @@
 // Page de l'organisateur du club ou d'un capitaine.
 // Accès normal : connexion par e-mail (admin.html?club=slug), le compte donne la clé du club ou de la rencontre.
 // Anciens liens ?k=CLE_CLUB / ?k=CLE_RENCONTRE : toujours acceptés ; connecté, le lien organisateur est rattaché au compte.
-import { sb, esc, $, param, lien, rpc, erreurLisible, FORMATS, STATUTS, jourFr, CLUB_DEFAUT, partager } from "./common.js?v=5";
-import { session, deconnexion, formConnexion } from "./compte.js?v=5";
+import { sb, esc, $, param, lien, rpc, erreurLisible, FORMATS, STATUTS, jourFr, CLUB_DEFAUT, partager } from "./common.js?v=6";
+import { session, deconnexion, formConnexion } from "./compte.js?v=6";
 let cle = param("k") || "", S = null, EMAIL = "";
 const app = $("app");
 let A = null, club = null, terrains = [], sites = [], R = [], ouverte = null;

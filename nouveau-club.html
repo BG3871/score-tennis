@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Équiper mon club · Suis mon match</title><link rel="stylesheet" href="style.css?v=5">
+<title>Équiper mon club · Suis mon match</title><link rel="stylesheet" href="style.css?v=6">
 <script src="vendor/supabase.js"></script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎾</text></svg>">
 </head><body><div class="wrap saisie">
@@ -17,8 +17,8 @@
 </div>
 </div>
 <script type="module">
-import { esc, $, lien, rpc, erreurLisible } from "./common.js?v=5";
-import { session, formConnexion } from "./compte.js?v=5";
+import { esc, $, lien, rpc, erreurLisible } from "./common.js?v=6";
+import { session, formConnexion } from "./compte.js?v=6";
 // Il faut un compte (connexion par code e-mail) : le créateur devient organisateur du club.
 (async () => {
   if (await session()) { $("app").hidden = false; return; }

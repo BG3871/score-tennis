@@ -70,10 +70,11 @@ export const erreurLisible = (e) => {
 // opts : { titre, noms:[n0,n1], sous:[s0,s1], badge:true, pied:"", lien:"", classe:"" }
 export function carteMatch(m, opts = {}) {
   const gm = gagnantMatch(m), f = m.format || "2sets_stb", sets = setsAffiches(m), live = m.statut === "en_cours";
-  const srv = (k) => (m.service === k && live ? ' <span class="balle" title="Au service">🎾</span>' : "");
+  const enCours = sets.reduce((n, s, i) => (s[0] + s[1] > 0 ? i : n), 0);
+  const srv = (k) => (m.service === k && live ? ' <span class="balle" title="Au service" role="img" aria-label="au service"></span>' : "");
   const noms = opts.noms || [m.camp0 || "—", m.camp1 || "—"];
   const ligne = (k) => `<tr><td class="nom"><span class="trait ${k ? "vis" : "club"}"></span>${esc(noms[k])}${srv(k)}${gm === k ? ' <span class="vainq">✓</span>' : ""}${opts.sous && opts.sous[k] ? `<small>${esc(opts.sous[k])}</small>` : ""}</td>${
-    sets.map((s, i) => { const g = gagnantSet(s[0], s[1], i, f); return `<td class="j ${g === k || (g < 0 && live) ? "g" : ""}">${s[k]}</td>`; }).join("")}</tr>`;
+    sets.map((s, i) => { const g = gagnantSet(s[0], s[1], i, f); return `<td class="j ${g === k || (g < 0 && live) ? "g" : ""}${live && i === enCours ? " cours" : ""}">${s[k]}</td>`; }).join("")}</tr>`;
   const tag = opts.lien ? `a href="${esc(opts.lien)}"` : "div";
   return `<${tag} class="carte ${opts.classe || ""}"><div class="tete"><b>${opts.titre ?? ""}</b>${opts.badge === false ? "" : `<span class="badge ${m.statut}">${STATUTS[m.statut]}</span>`}</div>
     <table class="score">${ligne(0)}${ligne(1)}</table>${opts.pied ? `<div class="maj">${opts.pied}</div>` : ""}</${opts.lien ? "a" : "div"}>`;

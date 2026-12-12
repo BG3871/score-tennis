@@ -1,9 +1,9 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Suis mon match</title><link rel="stylesheet" href="style.css?v=5">
+<title>Suis mon match</title><link rel="stylesheet" href="style.css?v=6">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icone-192.png">
-<meta name="theme-color" content="#0f3d2e">
+<meta name="theme-color" content="#0E4D3A">
 <script src="vendor/supabase.js"></script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎾</text></svg>">
 </head><body><div class="wrap saisie">
@@ -17,7 +17,7 @@
 </div>
 <script type="module">
 // Page publique d'un joueur : ?p=pseudo (page privée : &v=CLE_VUE). Ce que ses proches gardent en favori.
-import { sb, esc, $, param, rpc, carteMatch, ilYa, gagnantMatch, partager, lien, CLUB_DEFAUT } from "./common.js?v=5";
+import { sb, esc, $, param, rpc, carteMatch, ilYa, gagnantMatch, partager, lien, CLUB_DEFAUT } from "./common.js?v=6";
 import { VAPID_PUBLIC } from "./config.js";
 const pseudo = (param("p") || "").toLowerCase(), vue = param("v") || "";
 let P = null, canal = null, ids = "";
