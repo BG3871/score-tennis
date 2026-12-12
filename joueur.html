@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mon espace · Suis mon match</title><link rel="stylesheet" href="style.css?v=5">
+<title>Mon espace · Suis mon match</title><link rel="stylesheet" href="style.css?v=6">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="robots" content="noindex">
 <script src="vendor/supabase.js"></script>
@@ -15,8 +15,8 @@
 // Espace du joueur. Connexion par code reçu par e-mail : le compte retrouve la page sur tout appareil.
 // Les pages créées avant les comptes (clé gardée sur le téléphone, lien joueur.html#cle=…) sont rattachées
 // au compte à la première connexion.
-import { esc, $, lien, rpc, erreurLisible, local, cleJoueur, carteMatch, partager, FORMATS, STATUTS, gagnantMatch, ilYa } from "./common.js?v=5";
-import { session, deconnexion, formConnexion } from "./compte.js?v=5";
+import { esc, $, lien, rpc, erreurLisible, local, cleJoueur, carteMatch, partager, FORMATS, STATUTS, gagnantMatch, ilYa } from "./common.js?v=6";
+import { session, deconnexion, formConnexion } from "./compte.js?v=6";
 const app = $("app");
 const h = new URLSearchParams(location.hash.slice(1));
 if (h.get("cle")) { local.set("smm-joueur", h.get("cle")); history.replaceState(null, "", location.pathname); }
