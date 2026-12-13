@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Équiper mon club · Suis mon match</title><link rel="stylesheet" href="style.css?v=7">
+<title>Équiper mon club · Suis mon match</title><link rel="stylesheet" href="style.css?v=8">
 <script src="vendor/supabase.js"></script>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎾</text></svg>">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
 </head><body><div class="wrap saisie">
-<header class="top"><h1>Équiper mon club</h1><div class="sous">Suis mon match · les scores de vos courts en direct</div></header>
+<header class="top"><div class="marque"><img src="logo.svg" alt="" width="26" height="26"><span>Suis <i>mon</i> match</span></div><h1>Équiper mon club</h1><div class="sous">Les scores de vos courts en direct</div></header>
 <div id="cx" class="carte" hidden></div>
 <div id="app" class="carte" hidden>
   <p>Créez l'espace de votre club : un QR code par court pour saisir le score, un tableau public en direct, un écran pour le club-house. Gratuit.</p>
@@ -17,8 +17,8 @@
 </div>
 </div>
 <script type="module">
-import { esc, $, lien, rpc, erreurLisible } from "./common.js?v=7";
-import { session, formConnexion } from "./compte.js?v=7";
+import { esc, $, lien, rpc, erreurLisible } from "./common.js?v=8";
+import { session, formConnexion } from "./compte.js?v=8";
 // Il faut un compte (connexion par code e-mail) : le créateur devient organisateur du club.
 (async () => {
   if (await session()) { $("app").hidden = false; return; }

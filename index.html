@@ -1,11 +1,11 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Score en direct · Suis mon match</title><link rel="stylesheet" href="style.css?v=7">
+<title>Score en direct · Suis mon match</title><link rel="stylesheet" href="style.css?v=8">
 <link rel="manifest" href="manifest.webmanifest">
 <script src="vendor/supabase.js"></script>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎾</text></svg>">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
 </head><body><div class="wrap">
-<header class="top"><h1 id="titre">Score en direct</h1><div id="rencontres"></div></header>
+<header class="top"><div class="marque"><img src="logo.svg" alt="" width="26" height="26"><span>Suis <i>mon</i> match</span></div><h1 id="titre">Score en direct</h1><div id="rencontres"></div></header>
 <a class="retour" id="retour" hidden></a>
 <div id="courts"></div>
 <div id="avenir"></div>
@@ -14,8 +14,8 @@
 <footer class="pied-appli"><b>Suis mon match</b> · <a href="joueur.html">Créer ma page joueur pour que mes proches suivent mes matchs</a> · <a href="nouveau-club.html">Équiper mon club</a></footer>
 </div>
 <script type="module">
-import { esc, $, local, compterVisite, jourFr, carteMatch } from "./common.js?v=7";
-import { slugClub, chargerClub, chargerResultats, matchsRencontre, parCourt, totalRencontre, nomsMatch, carteCourt, groupesSites, ecouterClub, lienClub } from "./club.js?v=7";
+import { esc, $, local, compterVisite, jourFr, carteMatch } from "./common.js?v=8";
+import { slugClub, chargerClub, chargerResultats, matchsRencontre, parCourt, totalRencontre, nomsMatch, carteCourt, groupesSites, ecouterClub, lienClub } from "./club.js?v=8";
 const slug = slugClub();
 let D = null, timer = null;
 

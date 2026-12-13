@@ -1,5 +1,6 @@
 /* Suis mon match · style « terre battue » (vert court, ocre, craie). Polices libres hébergées dans vendor/polices. */
 @font-face{font-family:"Fraunces";src:url(vendor/polices/fraunces-latin-wght-normal.woff2) format("woff2");font-weight:300 900;font-display:swap}
+@font-face{font-family:"Fraunces";src:url(vendor/polices/fraunces-latin-wght-italic.woff2) format("woff2");font-weight:300 900;font-style:italic;font-display:swap}
 @font-face{font-family:"Inter";src:url(vendor/polices/inter-latin-wght-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
 @font-face{font-family:"Barlow Condensed";src:url(vendor/polices/barlow-condensed-latin-600-normal.woff2) format("woff2");font-weight:600;font-display:swap}
 @font-face{font-family:"Barlow Condensed";src:url(vendor/polices/barlow-condensed-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
@@ -159,3 +160,7 @@ details.carte summary b{font-family:var(--titre);font-weight:600}
 .srv .balle{margin:0 6px 0 0}
 table.score td.j.cours{background:var(--ocre);border-radius:6px}
 .btn:disabled{opacity:.55;cursor:not-allowed}
+header.top .marque{display:inline-flex;align-items:center;gap:8px;margin:0 auto 10px;color:#FBF7F1;text-decoration:none;font-family:var(--titre);font-weight:800;font-size:1.05rem;letter-spacing:-.2px}
+header.top .marque span{border-bottom:2px solid #FBF7F1;padding-bottom:1px;line-height:1.1}
+header.top .marque i{font-weight:600;color:#F3B79F}
+header.top .marque img{display:block}

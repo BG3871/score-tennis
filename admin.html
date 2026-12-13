@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Organisateur · Suis mon match</title><link rel="stylesheet" href="style.css?v=7">
+<title>Organisateur · Suis mon match</title><link rel="stylesheet" href="style.css?v=8">
 <script src="vendor/supabase.js"></script>
 <meta name="robots" content="noindex">
 <script src="vendor/qrcode.js"></script>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎾</text></svg>">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
 </head><body><div class="wrap">
 <div class="noprint">
-<header class="top"><h1 id="titre">Organisateur</h1><div class="sous" id="role"></div><div style="margin-top:6px" id="liens"></div></header>
+<header class="top"><div class="marque"><img src="logo.svg" alt="" width="26" height="26"><span>Suis <i>mon</i> match</span></div><h1 id="titre">Organisateur</h1><div class="sous" id="role"></div><div style="margin-top:6px" id="liens"></div></header>
 <div class="admin" id="app"><div class="carte">Chargement…</div></div>
 </div>
 <div class="qrs" id="qrs"></div>
@@ -16,8 +16,8 @@
 // Page de l'organisateur du club ou d'un capitaine.
 // Accès normal : connexion par e-mail (admin.html?club=slug), le compte donne la clé du club ou de la rencontre.
 // Anciens liens ?k=CLE_CLUB / ?k=CLE_RENCONTRE : toujours acceptés ; connecté, le lien organisateur est rattaché au compte.
-import { sb, esc, $, param, lien, rpc, erreurLisible, FORMATS, STATUTS, jourFr, CLUB_DEFAUT, partager } from "./common.js?v=7";
-import { session, deconnexion, formConnexion } from "./compte.js?v=7";
+import { sb, esc, $, param, lien, rpc, erreurLisible, FORMATS, STATUTS, jourFr, CLUB_DEFAUT, partager } from "./common.js?v=8";
+import { session, deconnexion, formConnexion } from "./compte.js?v=8";
 let cle = param("k") || "", S = null, EMAIL = "";
 const app = $("app");
 let A = null, club = null, terrains = [], sites = [], R = [], ouverte = null;

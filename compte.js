@@ -1,5 +1,5 @@
 // Comptes Suis mon match : connexion par code à usage unique reçu par e-mail (pas de mot de passe).
-import { sb, esc, erreurLisible } from "./common.js?v=7";
+import { sb, esc, erreurLisible } from "./common.js?v=8";
 
 export async function session() {
   try { const { data } = await sb.auth.getSession(); return data.session; } catch (e) { return null; }
