@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mon espace · Suis mon match</title><link rel="stylesheet" href="style.css?v=6">
+<title>Mon espace · Suis mon match</title><link rel="stylesheet" href="style.css?v=7">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="robots" content="noindex">
 <script src="vendor/supabase.js"></script>
@@ -15,8 +15,8 @@
 // Espace du joueur. Connexion par code reçu par e-mail : le compte retrouve la page sur tout appareil.
 // Les pages créées avant les comptes (clé gardée sur le téléphone, lien joueur.html#cle=…) sont rattachées
 // au compte à la première connexion.
-import { esc, $, lien, rpc, erreurLisible, local, cleJoueur, carteMatch, partager, FORMATS, STATUTS, gagnantMatch, ilYa } from "./common.js?v=6";
-import { session, deconnexion, formConnexion } from "./compte.js?v=6";
+import { esc, $, lien, rpc, erreurLisible, local, cleJoueur, carteMatch, partager, FORMATS, STATUTS, gagnantMatch, ilYa } from "./common.js?v=7";
+import { session, deconnexion, formConnexion } from "./compte.js?v=7";
 const app = $("app");
 const h = new URLSearchParams(location.hash.slice(1));
 if (h.get("cle")) { local.set("smm-joueur", h.get("cle")); history.replaceState(null, "", location.pathname); }
@@ -98,6 +98,7 @@ function espace(nouveau) {
   const demandes = M.matchs.filter((m) => m.confirme === false);
   const actifs = M.matchs.filter((m) => m.confirme !== false && m.statut !== "termine");
   const finis = M.matchs.filter((m) => m.confirme !== false && m.statut === "termine");
+  const P = M.pass || {}, bloque = P.obligatoire && !P.actif && P.essai_utilises >= P.essai_total;
   const bilan = finis.reduce((b, m) => { const g = gagnantMatch(m); if (g >= 0) b[g === (m.mon_camp ?? 0) ? 0 : 1]++; return b; }, [0, 0]);
   app.innerHTML = `
     ${nouveau ? `<div class="carte"><b>Votre page est prête ✓</b><p class="aide">Elle est rattachée à ${esc(EMAIL)} : pour la retrouver sur un autre appareil, il suffit de vous connecter avec cette adresse.</p></div>` : ""}
@@ -106,8 +107,10 @@ function espace(nouveau) {
       <button class="btn" id="part">📣 Prévenir mes proches</button></div>
     ${demandes.length ? `<div class="carte"><b>Matchs ajoutés par un club</b><p class="aide">Un capitaine vous a inscrit. Les afficher sur votre page ?</p>
       ${demandes.map((m) => `<div class="ligne-r"><span>${esc(m.club_nom || "")} · ${esc(m.camp0)} contre ${esc(m.camp1)}</span><span><button class="mini" data-oui="${m.id}">Oui</button> <button class="mini" data-non="${m.id}">Non</button></span></div>`).join("")}</div>` : ""}
+    ${cartePass()}
     <h2 class="site">Mes matchs en cours et à venir</h2>
     ${actifs.length ? actifs.map(blocActif).join("") : `<p class="aide clair">Aucun match en cours.</p>`}
+    ${bloque ? `<div class="carte"><b>+ Nouveau match</b><p class="aide">Vos 3 matchs d'essai sont utilisés. Sur un court équipé d'un QR code, la saisie reste gratuite : scannez le QR du court. Pour saisir un match ailleurs depuis votre téléphone, il faut le Pass.</p></div>` : `
     <details class="carte" ${actifs.length ? "" : "open"}><summary><b>+ Nouveau match</b></summary>
       <label class="l">Contre (adversaire ou paire adverse)</label><input class="t" id="adv" placeholder="ex. Paul D.">
       <label class="l">Avec (partenaire, si double)</label><input class="t" id="part2" placeholder="facultatif">
@@ -116,7 +119,7 @@ function espace(nouveau) {
       <div><label class="l">Heure prévue</label><input class="t" id="heure" type="datetime-local"></div>
       <div><label class="l">Format</label><select class="t" id="fmt">${Object.entries(FORMATS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("")}</select></div></div>
       <button class="btn" id="cree">Créer le match</button>
-      <p class="aide">Vous jouez sur un court équipé d'un QR code ? Créez le match ici, puis scannez le QR du court : le club l'affichera aussi.</p></details>
+      <p class="aide">Vous jouez sur un court équipé d'un QR code ? Créez le match ici, puis scannez le QR du court : le club l'affichera aussi.</p></details>`}
     <h2 class="site">Historique ${finis.length ? `· ${bilan[0]} victoire${bilan[0] > 1 ? "s" : ""}, ${bilan[1]} défaite${bilan[1] > 1 ? "s" : ""}` : ""}</h2>
     ${finis.length ? `<div class="grille">${finis.slice(0, 30).map((m) => carteMatch(m, { titre: esc([m.contexte, m.club_nom].filter(Boolean).join(" · ") || "Match"), pied: ilYa(m.termine_at || m.updated_at) + ` · <button class="mini" data-non="${m.id}">Retirer</button>` })).join("")}</div>` : `<p class="aide clair">Vos matchs terminés apparaîtront ici.</p>`}
     <details class="carte"><summary><b>Réglages</b></summary>
@@ -132,10 +135,23 @@ function espace(nouveau) {
   brancher();
 }
 
+// Pass joueur : lien permanent (les proches suivent chaque match sans nouveau lien) et saisie hors club équipé
+function cartePass() {
+  const P = M.pass; if (!P) return "";
+  const date = (d) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  if (P.actif) return `<div class="carte"><b>🎟️ Pass actif jusqu'au ${esc(date(P.jusqu))}</b><p class="aide">Tous vos matchs arrivent sur votre page et préviennent vos proches.</p></div>`;
+  if (!P.obligatoire) return `<details class="carte"><summary><b>🎟️ Période de test : tout est gratuit</b></summary><p class="aide">Pendant les essais, tous vos matchs arrivent sur votre page. Ensuite, le Pass (${String(P.prix).replace(".", ",")} € pour 12 mois) gardera ce suivi automatique et la saisie hors club équipé ; 3 matchs d'essai seront offerts, et les matchs joués dans un club abonné resteront gratuits.</p></details>`;
+  const reste = Math.max(0, P.essai_total - P.essai_utilises);
+  return `<div class="carte important"><b>🎟️ ${reste ? `Essai : encore ${reste} match${reste > 1 ? "s" : ""} suivi${reste > 1 ? "s" : ""} automatiquement` : "Vos 3 matchs d'essai sont utilisés"}</b>
+    <p class="aide">Avec le Pass (${String(P.prix).replace(".", ",")} € pour 12 mois), vos proches gardent votre page en favori et suivent chacun de vos matchs, sans que vous ayez à renvoyer un lien. Il permet aussi de saisir vos matchs hors club équipé. Les matchs joués dans un club abonné restent gratuits.</p>
+    <button class="btn" disabled>Prendre le Pass (bientôt disponible)</button></div>`;
+}
+
 function blocActif(m) {
   const ou = m.terrain ? `${m.club_nom} · court ${m.terrain.num}` : m.lieu;
   const quand = m.heure_prevue && m.statut === "attente" ? "Prévu " + new Date(m.heure_prevue).toLocaleString("fr-FR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "";
   return `${carteMatch(m, { titre: esc([m.contexte, ou].filter(Boolean).join(" · ") || "Mon match"), pied: quand })}
+    ${m.suivi === false ? `<p class="aide">Ce match n'apparaît pas sur votre page (essai terminé). Utilisez « Prévenir » pour envoyer son lien à vos proches.</p>` : ""}
     <div class="actions-j">
       <a class="btn" href="saisie.html?m=${m.id}">✎ Saisir le score</a>
       <div class="duo"><button class="btn sec" data-deleg="${m.id}">Confier la saisie</button><button class="btn sec" data-part="${m.id}">📣 Prévenir</button></div>
@@ -156,7 +172,7 @@ function brancher() {
   app.querySelectorAll("[data-part]").forEach((b) => (b.onclick = () => {
     const m = M.matchs.find((x) => x.id === b.dataset.part);
     const t = m.statut === "en_cours" ? `Mon match contre ${m.camp1 || "?"} a commencé, suivez le score en direct :` : `Je joue bientôt contre ${m.camp1 || "?"}${m.heure_prevue ? " (" + new Date(m.heure_prevue).toLocaleString("fr-FR", { weekday: "long", hour: "2-digit", minute: "2-digit" }) + ")" : ""}, suivez le score en direct :`;
-    partager("Suis mon match", t, maPage()).then((r) => r === "copie" && note("Message copié ✓"));
+    partager("Suis mon match", t, m.suivi === false ? lien("m.html", { id: m.id }) : maPage()).then((r) => r === "copie" && note("Message copié ✓"));
   }));
   app.querySelectorAll("[data-deleg]").forEach((b) => (b.onclick = async () => {
     try {
@@ -169,7 +185,7 @@ function brancher() {
   }));
   app.querySelectorAll("[data-oui]").forEach((b) => (b.onclick = () => action(() => rpc("ma_page_match", { p_cle: jk, p_match: b.dataset.oui, p_garder: true }))));
   app.querySelectorAll("[data-non]").forEach((b) => (b.onclick = () => confirm("Retirer ce match de votre page ?") && action(() => rpc("ma_page_match", { p_cle: jk, p_match: b.dataset.non, p_garder: false }))));
-  $("cree").onclick = () => {
+  if ($("cree")) $("cree").onclick = () => {
     const camp0 = M.joueur.nom + ($("part2").value.trim() ? " / " + $("part2").value.trim() : "");
     const hv = $("heure").value ? new Date($("heure").value).toISOString() : null;
     action(() => rpc("joueur_match", { p_cle: jk, p_camp0: camp0, p_camp1: $("adv").value, p_contexte: $("ctx").value, p_lieu: $("lieu").value, p_format: $("fmt").value, p_heure: hv }), "Match créé ✓");

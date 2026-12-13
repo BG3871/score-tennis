@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Match en direct · Suis mon match</title><link rel="stylesheet" href="style.css?v=7">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0E4D3A">
+<meta name="robots" content="noindex">
+<script src="vendor/supabase.js"></script>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎾</text></svg>">
+</head><body><div class="wrap saisie">
+<header class="top"><div class="sous">Suis mon match</div><h1 id="titre">Match</h1></header>
+<div id="match"></div>
+<div class="etat" id="etat">Connexion…</div>
+<footer class="pied-appli"><a href="joueur.html">Créer ma propre page</a></footer>
+</div>
+<script type="module">
+// Lien d'un seul match (m.html?id=…) : ce qu'un joueur sans Pass envoie à ses proches pour chaque match.
+import { sb, esc, $, param, rpc, carteMatch, ilYa, lien, CLUB_DEFAUT } from "./common.js?v=7";
+const id = param("id") || "";
+let canal = null;
+async function charger() {
+  try {
+    const m = await rpc("page_match", { p_id: id });
+    if (!m) { $("titre").textContent = "Match introuvable"; $("etat").textContent = "Vérifiez le lien."; return; }
+    const ou = m.club ? m.club.nom + (m.terrain ? " · court " + m.terrain.num + (m.terrain.nom ? " " + m.terrain.nom : "") : "") : m.lieu;
+    $("titre").textContent = [m.camp0, m.camp1].filter(Boolean).join(" contre ") || "Match";
+    document.title = $("titre").textContent + " · Suis mon match";
+    const quand = m.statut === "attente" && m.heure_prevue ? "Prévu " + new Date(m.heure_prevue).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" }) : "Mis à jour " + ilYa(m.updated_at);
+    const club = m.club ? ` · <a href="${esc(lien("./", m.club.slug === CLUB_DEFAUT ? {} : { club: m.club.slug }))}">Tous les courts du club →</a>` : "";
+    $("match").innerHTML = `<div class="${m.statut === "en_cours" ? "direct" : ""}">${carteMatch(m, { titre: (m.statut === "en_cours" ? '<span class="pastille"></span> En direct · ' : "") + esc([m.contexte || m.libelle, ou].filter(Boolean).join(" · ") || "Match"), pied: quand + club })}</div>`;
+    $("etat").textContent = m.statut === "termine" ? "Match terminé" : "Mis à jour automatiquement";
+    if (!canal && m.statut !== "termine") canal = sb.channel("match-" + id).on("postgres_changes", { event: "UPDATE", schema: "public", table: "matchs", filter: `id=eq.${id}` }, () => charger()).subscribe();
+  } catch (e) { $("etat").textContent = "Connexion difficile, nouvel essai…"; }
+}
+if (!/^[0-9a-f-]{36}$/.test(id)) $("titre").textContent = "Lien incomplet"; else { charger(); setInterval(charger, 15000); }
+document.addEventListener("visibilitychange", () => { if (!document.hidden && id) charger(); });
+</script></body></html>

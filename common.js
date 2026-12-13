@@ -54,6 +54,7 @@ export const erreurLisible = (e) => {
     "pseudo deja pris": "Ce pseudo est déjà pris, choisissez-en un autre.", "adresse de club deja prise": "Cette adresse de club est déjà prise.",
     "ce court a deja un match non termine": "Ce court a déjà un match en cours. Il faut d'abord le terminer ou libérer le court.",
     "connexion requise": "Connectez-vous d'abord avec votre adresse e-mail.",
+    "pass requis": "Vos 3 matchs d'essai sont utilisés : le Pass permet de saisir vos matchs hors club équipé.",
     "page deja liee a un autre compte": "Cette page est déjà rattachée à un autre compte.",
     "compte deja lie a une autre page": "Votre compte a déjà une page joueur.",
     "dernier organisateur": "Il faut garder au moins un organisateur.", "adresse e-mail invalide": "Adresse e-mail invalide.",
