@@ -27,7 +27,12 @@ Côté joueur
 Voir `supabase/2026-12-13-e-pass-joueur.sql`. Un match arrive sur la page du joueur et prévient ses proches si le Pass
 n'est pas encore obligatoire (`config_serveur.pass_obligatoire`), si le joueur a un Pass (`joueurs.pass_jusqu`), si le
 match se joue sur un court d'un club abonné (`clubs.abonne_jusqu`), ou s'il fait partie de ses 3 matchs d'essai.
-Créer un match hors club équipé demande le Pass ou un essai restant. Paiement Stripe : à venir.
+Créer un match hors club équipé demande le Pass ou un essai restant. Paiement Stripe (`supabase/2026-12-13-f-stripe.sql`) : la fonction Edge `paiement` ouvre Stripe Checkout (Pass 2,99 €
+en paiement unique, club 90 €/an en abonnement) ou le portail client ; `stripe-webhook` vérifie la signature, relit
+l'objet chez Stripe et met à jour `joueurs.pass_jusqu`, `clubs.abonne_jusqu` et `abonnements_club`. Secrets Supabase :
+`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`. Prix et portail dans `config_serveur` (`stripe_prix_pass`,
+`stripe_prix_club`, `stripe_portail`). Tant que `vente_ouverte`='non', seuls les testeurs (`config_serveur.testeurs` :
+pseudos de joueurs et slugs de clubs) voient les boutons de paiement.
 
 ## Hébergement
 

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mon espace · Suis mon match</title><link rel="stylesheet" href="style.css?v=8">
+<title>Mon espace · Suis mon match</title><link rel="stylesheet" href="style.css?v=9">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="robots" content="noindex">
 <script src="vendor/supabase.js"></script>
@@ -16,8 +16,8 @@
 // Espace du joueur. Connexion par code reçu par e-mail : le compte retrouve la page sur tout appareil.
 // Les pages créées avant les comptes (clé gardée sur le téléphone, lien joueur.html#cle=…) sont rattachées
 // au compte à la première connexion.
-import { esc, $, lien, rpc, erreurLisible, local, cleJoueur, carteMatch, partager, FORMATS, STATUTS, gagnantMatch, ilYa } from "./common.js?v=8";
-import { session, deconnexion, formConnexion } from "./compte.js?v=8";
+import { esc, $, lien, rpc, erreurLisible, local, cleJoueur, carteMatch, partager, payer, param, FORMATS, STATUTS, gagnantMatch, ilYa } from "./common.js?v=9";
+import { session, deconnexion, formConnexion } from "./compte.js?v=9";
 const app = $("app");
 const h = new URLSearchParams(location.hash.slice(1));
 if (h.get("cle")) { local.set("smm-joueur", h.get("cle")); history.replaceState(null, "", location.pathname); }
@@ -47,6 +47,7 @@ async function init() {
     return erreurPage(e);
   }
   espace();
+  if (param("pass") === "merci" && !M.pass?.actif && (init.essais = (init.essais || 0) + 1) <= 10) setTimeout(init, 3000);
 }
 
 // ───── connexion (pas encore de compte sur ce téléphone) ─────
@@ -140,12 +141,16 @@ function espace(nouveau) {
 function cartePass() {
   const P = M.pass; if (!P) return "";
   const date = (d) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
-  if (P.actif) return `<div class="carte"><b>🎟️ Pass actif jusqu'au ${esc(date(P.jusqu))}</b><p class="aide">Tous vos matchs arrivent sur votre page et préviennent vos proches.</p></div>`;
-  if (!P.obligatoire) return `<details class="carte"><summary><b>🎟️ Période de test : tout est gratuit</b></summary><p class="aide">Pendant les essais, tous vos matchs arrivent sur votre page. Ensuite, le Pass (${String(P.prix).replace(".", ",")} € pour 12 mois) gardera ce suivi automatique et la saisie hors club équipé ; 3 matchs d'essai seront offerts, et les matchs joués dans un club abonné resteront gratuits.</p></details>`;
+  const prix = String(P.prix).replace(".", ",") + " €";
+  const merci = param("pass") === "merci" && !P.actif ? `<div class="carte important"><b>Merci !</b><p class="aide">Votre paiement est en cours de validation : le Pass apparaîtra ici dans quelques secondes.</p></div>` : "";
+  const bouton = P.vente ? `<button class="btn" id="pass-payer">${P.actif ? "Prolonger de 12 mois" : `Prendre le Pass · ${prix} pour 12 mois`}</button>
+      <p class="aide">Paiement sécurisé par Stripe. Sans renouvellement automatique. <a href="legal.html#cgv">Conditions</a></p>` : `<button class="btn" disabled>Prendre le Pass (bientôt disponible)</button>`;
+  if (P.actif) return merci + `<div class="carte"><b>🎟️ Pass actif jusqu'au ${esc(date(P.jusqu))}</b><p class="aide">Tous vos matchs arrivent sur votre page et préviennent vos proches.</p>${P.vente ? bouton : ""}</div>`;
+  if (!P.obligatoire) return merci + `<details class="carte" ${P.vente ? "open" : ""}><summary><b>🎟️ Période de test : tout est gratuit</b></summary><p class="aide">Pendant les essais, tous vos matchs arrivent sur votre page. Ensuite, le Pass (${prix} pour 12 mois) gardera ce suivi automatique et la saisie hors club équipé ; 3 matchs d'essai seront offerts, et les matchs joués dans un club abonné resteront gratuits.</p>${P.vente ? bouton : ""}</details>`;
   const reste = Math.max(0, P.essai_total - P.essai_utilises);
-  return `<div class="carte important"><b>🎟️ ${reste ? `Essai : encore ${reste} match${reste > 1 ? "s" : ""} suivi${reste > 1 ? "s" : ""} automatiquement` : "Vos 3 matchs d'essai sont utilisés"}</b>
-    <p class="aide">Avec le Pass (${String(P.prix).replace(".", ",")} € pour 12 mois), vos proches gardent votre page en favori et suivent chacun de vos matchs, sans que vous ayez à renvoyer un lien. Il permet aussi de saisir vos matchs hors club équipé. Les matchs joués dans un club abonné restent gratuits.</p>
-    <button class="btn" disabled>Prendre le Pass (bientôt disponible)</button></div>`;
+  return merci + `<div class="carte important"><b>🎟️ ${reste ? `Essai : encore ${reste} match${reste > 1 ? "s" : ""} suivi${reste > 1 ? "s" : ""} automatiquement` : "Vos 3 matchs d'essai sont utilisés"}</b>
+    <p class="aide">Avec le Pass (${prix} pour 12 mois), vos proches gardent votre page en favori et suivent chacun de vos matchs, sans que vous ayez à renvoyer un lien. Il permet aussi de saisir vos matchs hors club équipé. Les matchs joués dans un club abonné restent gratuits.</p>
+    ${bouton}</div>`;
 }
 
 function blocActif(m) {
@@ -162,6 +167,10 @@ function blocActif(m) {
 }
 
 function brancher() {
+  if ($("pass-payer")) $("pass-payer").onclick = async (ev) => {
+    ev.target.disabled = true; ev.target.textContent = "Ouverture du paiement…";
+    try { await payer("pass", jk); } catch (e) { note(erreurLisible(e)); ev.target.disabled = false; ev.target.textContent = "Réessayer le paiement"; }
+  };
   if ($("cx")) formConnexion($("cx"), { bouton: "Recevoir un code", onOk: init });
   if ($("r-sortir")) $("r-sortir").onclick = sortir;
   if ($("r-autres")) $("r-autres").onclick = async () => {
