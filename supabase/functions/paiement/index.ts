@@ -13,6 +13,8 @@ const CORS = {
 const SITE = "https://suismonmatch.com/";
 const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") ?? "", { httpClient: Stripe.createFetchHttpClient() });
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+// Nom et couleurs du site sur la page de paiement Stripe (le nom légal reste sur reçus et factures).
+const MARQUE = { display_name: "Suis mon match", button_color: "#C1502E", background_color: "#FBF7F1", border_style: "rounded", font_family: "inter" } as const;
 const PIED = "Bruno George, EI · SIRET 131 660 722 00011 · TVA non applicable, art. 293 B du CGI";
 
 async function rpc(nom: string, args: Record<string, unknown>) {
@@ -47,6 +49,7 @@ Deno.serve(async (req) => {
         ...(P.email ? { customer_email: P.email } : {}),
         invoice_creation: { enabled: true, invoice_data: { description: `Pass joueur pour ${P.nom} (suismonmatch.com/j.html?p=${P.pseudo}), valable 12 mois, sans renouvellement automatique.`, footer: PIED, metadata: { smm: "pass", paiement: P.paiement } } },
         locale: "fr",
+        branding_settings: MARQUE,
         success_url: SITE + "joueur.html?pass=merci",
         cancel_url: SITE + "joueur.html",
       }, { idempotencyKey: "pass-" + P.paiement });
@@ -68,6 +71,7 @@ Deno.serve(async (req) => {
         ...(P.customer ? { customer: P.customer } : {}),
         billing_address_collection: "required",
         locale: "fr",
+        branding_settings: MARQUE,
         success_url: retour + "&abonnement=merci",
         cancel_url: retour,
       }, { idempotencyKey: "club-" + P.paiement });
