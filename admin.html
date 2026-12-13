@@ -191,13 +191,27 @@ async function sauverInstallations() {
   const qr = await faire(() => rpc("admin_installations", { p_cle: cle, p_sites: S, p_terrains: T }), "Courts enregistrés ✓");
   if (qr) { A.qr = qr; await recharger(); afficherQR(); }
 }
+// Affiche A4 d'un court (imprimée une par page) : QR de saisie pour les joueurs, QR du tableau pour les proches
 function afficherQR() {
-  $("qrs").innerHTML = terrains.map((t) => {
-    const url = lien("saisie.html", { k: A.qr[t.num] });
-    const q = qrcode(0, "M"); q.addData(url); q.make();
-    return `<div class="qr"><h2>Court ${t.num}</h2><p><b>${esc(t.nom || "")}</b></p>${q.createImgTag(6, 8)}
-      <p><b>Scannez pour saisir le score</b><br>${esc(club.nom)}</p><p style="font-size:.8rem">Tous les courts : ${esc(lienPublic("./"))}</p></div>`;
-  }).join("");
+  const pub = lienPublic("./"), court = (t) => "Court " + t.num + (t.nom ? " · " + t.nom : "");
+  const qr = (url) => { const q = qrcode(0, "M"); q.addData(url); q.make(); return q.createSvgTag({ cellSize: 6, margin: 0, scalable: true }); };
+  const qPub = qr(pub);
+  $("qrs").innerHTML = terrains.map((t) => `<section class="affiche">
+    <header><div class="marque"><img src="logo.svg" alt="" width="34" height="34"><span>Suis <i>mon</i> match</span></div>
+      <div class="direct">Score en direct</div><h2>${esc(court(t))}</h2><p>${esc(club.nom)}</p></header>
+    <div class="bloc joueurs"><div><span class="pastille-t">Joueurs</span><h3>Vous jouez sur ce court ?</h3><ol>
+      <li><b>Scannez ce QR code</b> avec l'appareil photo de votre téléphone.</li>
+      <li>La page de saisie du ${esc(court(t).toLowerCase())} s'ouvre : pas d'appli, pas de compte.</li>
+      <li>Après chaque jeu, <b>tournez le tableau</b> comme d'habitude, puis reportez le même score.</li>
+      <li>En fin de match, touchez <b>« Match terminé »</b>.</li></ol>
+      <p class="petit">Vous avez une page joueur ? Touchez « C'est moi » : vos proches suivent votre match sur votre page.</p></div>
+      <figure class="q saisie">${qr(lien("saisie.html", { k: A.qr[t.num] }))}<figcaption>Saisir le score · ${esc(court(t))}</figcaption></figure></div>
+    <p class="avert">Ce QR code sert uniquement à saisir le score de ce court. Ne le photographiez pas pour l'envoyer : partagez plutôt le lien ci-dessous.</p>
+    <div class="bloc proches"><figure class="q suivre">${qPub}<figcaption>Suivre les matchs</figcaption></figure>
+      <div><span class="pastille-t terre">Famille et amis</span><h3>Vos proches veulent suivre le match à distance ?</h3>
+      <p>Envoyez-leur ce lien par SMS, WhatsApp ou e-mail :</p><div class="url">${esc(pub.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</div>
+      <p class="petit">Tous les courts, mis à jour en direct, sur téléphone ou ordinateur. Rien à installer.</p></div></div>
+    <footer>Merci de jouer le jeu ! <b>Un score à jour = des supporters heureux</b></footer></section>`).join("");
 }
 
 // ───── partenaires (écran TV) et fréquentation ─────
