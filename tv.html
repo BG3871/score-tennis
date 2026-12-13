@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Score en direct · écran</title><link rel="stylesheet" href="style.css?v=7">
+<title>Score en direct · écran</title><link rel="stylesheet" href="style.css?v=8">
 <meta name="robots" content="noindex">
 <script src="vendor/supabase.js"></script>
 <script src="vendor/qrcode.js"></script>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎾</text></svg>">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
 </head><body class="tv">
 <header class="tv-tete">
   <div class="tv-titre" id="titre">Score en direct</div>
@@ -18,8 +18,8 @@
 </footer>
 <div class="tv-etat" id="etat">Connexion…</div>
 <script type="module">
-import { esc, $, compterVisite } from "./common.js?v=7";
-import { slugClub, chargerClub, parCourt, totalRencontre, carteCourt, ecouterClub, lienClub } from "./club.js?v=7";
+import { esc, $, compterVisite } from "./common.js?v=8";
+import { slugClub, chargerClub, parCourt, totalRencontre, carteCourt, ecouterClub, lienClub } from "./club.js?v=8";
 const slug = slugClub();
 let D = null, timer = null;
 

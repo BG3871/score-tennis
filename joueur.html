@@ -1,13 +1,13 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Mon espace · Suis mon match</title><link rel="stylesheet" href="style.css?v=7">
+<title>Mon espace · Suis mon match</title><link rel="stylesheet" href="style.css?v=8">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="robots" content="noindex">
 <script src="vendor/supabase.js"></script>
 <script src="vendor/qrcode.js"></script>
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎾</text></svg>">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
 </head><body><div class="wrap saisie">
-<header class="top"><h1 id="titre">Suis mon match</h1><div class="sous" id="sous">Vos proches suivent votre match en direct</div></header>
+<header class="top"><div class="marque"><img src="logo.svg" alt="" width="26" height="26"><span>Suis <i>mon</i> match</span></div><h1 id="titre">Suis mon match</h1><div class="sous" id="sous">Vos proches suivent votre match en direct</div></header>
 <div id="app"><div class="carte">Chargement…</div></div>
 <p class="msg" id="msg"></p>
 </div>
@@ -15,8 +15,8 @@
 // Espace du joueur. Connexion par code reçu par e-mail : le compte retrouve la page sur tout appareil.
 // Les pages créées avant les comptes (clé gardée sur le téléphone, lien joueur.html#cle=…) sont rattachées
 // au compte à la première connexion.
-import { esc, $, lien, rpc, erreurLisible, local, cleJoueur, carteMatch, partager, FORMATS, STATUTS, gagnantMatch, ilYa } from "./common.js?v=7";
-import { session, deconnexion, formConnexion } from "./compte.js?v=7";
+import { esc, $, lien, rpc, erreurLisible, local, cleJoueur, carteMatch, partager, FORMATS, STATUTS, gagnantMatch, ilYa } from "./common.js?v=8";
+import { session, deconnexion, formConnexion } from "./compte.js?v=8";
 const app = $("app");
 const h = new URLSearchParams(location.hash.slice(1));
 if (h.get("cle")) { local.set("smm-joueur", h.get("cle")); history.replaceState(null, "", location.pathname); }
