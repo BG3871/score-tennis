@@ -20,6 +20,14 @@ Côté joueur
   créées avant les comptes (clé sur le téléphone, lien `joueur.html#cle=…`) sont rattachées à la première connexion.
   Créer un match, saisir, confier la saisie (`saisie.html?d=CLE`), prévenir ses proches, historique, réglages.
 - `j.html?p=pseudo` : page publique du joueur (page privée : `&v=CLE`), avec alertes du navigateur.
+- `m.html?id=…` : lien d'un seul match (ce que partage un joueur sans Pass).
+
+## Pass joueur et abonnement club
+
+Voir `supabase/2026-12-13-e-pass-joueur.sql`. Un match arrive sur la page du joueur et prévient ses proches si le Pass
+n'est pas encore obligatoire (`config_serveur.pass_obligatoire`), si le joueur a un Pass (`joueurs.pass_jusqu`), si le
+match se joue sur un court d'un club abonné (`clubs.abonne_jusqu`), ou s'il fait partie de ses 3 matchs d'essai.
+Créer un match hors club équipé demande le Pass ou un essai restant. Paiement Stripe : à venir.
 
 ## Hébergement
 

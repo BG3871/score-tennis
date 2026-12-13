@@ -158,3 +158,4 @@ details.carte summary b{font-family:var(--titre);font-weight:600}
 @media (prefers-reduced-motion:reduce){.pastille,.badge.en_cours::before{animation:none}}
 .srv .balle{margin:0 6px 0 0}
 table.score td.j.cours{background:var(--ocre);border-radius:6px}
+.btn:disabled{opacity:.55;cursor:not-allowed}
