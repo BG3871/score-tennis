@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Organisateur · Suis mon match</title><link rel="stylesheet" href="style.css?v=8">
+<title>Organisateur · Suis mon match</title><link rel="stylesheet" href="style.css?v=9">
 <script src="vendor/supabase.js"></script>
 <meta name="robots" content="noindex">
 <script src="vendor/qrcode.js"></script>
@@ -16,8 +16,8 @@
 // Page de l'organisateur du club ou d'un capitaine.
 // Accès normal : connexion par e-mail (admin.html?club=slug), le compte donne la clé du club ou de la rencontre.
 // Anciens liens ?k=CLE_CLUB / ?k=CLE_RENCONTRE : toujours acceptés ; connecté, le lien organisateur est rattaché au compte.
-import { sb, esc, $, param, lien, rpc, erreurLisible, FORMATS, STATUTS, jourFr, CLUB_DEFAUT, partager } from "./common.js?v=8";
-import { session, deconnexion, formConnexion } from "./compte.js?v=8";
+import { sb, esc, $, param, lien, rpc, erreurLisible, FORMATS, STATUTS, jourFr, CLUB_DEFAUT, partager, payer } from "./common.js?v=9";
+import { session, deconnexion, formConnexion } from "./compte.js?v=9";
 let cle = param("k") || "", S = null, EMAIL = "";
 const app = $("app");
 let A = null, club = null, terrains = [], sites = [], R = [], ouverte = null;
@@ -88,6 +88,7 @@ function dessiner() {
     </section>
     ${orga() ? `
     <section class="carte"><h3>Courts et QR codes</h3>${formInstallations()}</section>
+    <section class="carte" id="abo"></section>
     <section class="carte" id="part"></section>
     <section class="carte" id="stats" hidden></section>
     ${passees.length ? `<section class="carte"><h3>Rencontres passées</h3>${passees.map((r) => `<div class="ligne-r"><span>${esc(r.titre)} · ${esc(jourFr(r.jour))}</span>
@@ -97,7 +98,7 @@ function dessiner() {
     <p id="msg" class="msg"></p>`;
   brancher();
   if (ouverte) chargerMatchs(ouverte);
-  if (orga()) { partenaires(); stats(); acces(); }
+  if (orga()) { abonnement(); partenaires(); stats(); acces(); }
 }
 
 // ───── rencontres ─────
@@ -212,6 +213,27 @@ function afficherQR() {
       <p>Envoyez-leur ce lien par SMS, WhatsApp ou e-mail :</p><div class="url">${esc(pub.replace(/^https?:\/\//, "").replace(/\/$/, ""))}</div>
       <p class="petit">Tous les courts, mis à jour en direct, sur téléphone ou ordinateur. Rien à installer.</p></div></div>
     <footer>Merci de jouer le jeu ! <b>Un score à jour = des supporters heureux</b></footer></section>`).join("");
+}
+
+// ───── abonnement du club (Stripe) ─────
+async function abonnement() {
+  const el = $("abo"); if (!el) return;
+  let a; try { a = await rpc("club_abonnement", { p_cle: cle }); } catch (e) { el.hidden = true; return; }
+  const date = (d) => new Date(d).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+  const merci = param("abonnement") === "merci" && !a.actif;
+  const avantages = `<ul class="aide"><li>Les matchs joués sur vos courts arrivent automatiquement sur la page de chaque joueur, visiteurs compris, et préviennent leurs proches.</li><li>Écran du club-house et partenaires affichés.</li><li>Statistiques de fréquentation.</li></ul>`;
+  let corps;
+  if (a.actif) corps = `<p><b>✓ Club abonné</b> jusqu'au ${esc(date(a.jusqu))}${a.annule_fin_periode ? " (arrêt demandé : pas de renouvellement)" : " · renouvellement automatique"}.</p>
+      ${a.statut === "past_due" ? `<p class="aide"><b>Le dernier paiement a échoué.</b> Mettez à jour le moyen de paiement.</p>` : ""}
+      ${a.portail ? `<button class="btn sec" id="abo-portail">Factures, moyen de paiement, arrêt</button>` : ""}`;
+  else if (merci) corps = `<p><b>Merci !</b> Le paiement est en cours de validation (quelques secondes ; jusqu'à quelques jours pour un prélèvement SEPA).</p>`;
+  else corps = `<p>${a.prix} € par an, quel que soit le nombre de courts. Facture envoyée automatiquement, arrêt possible à tout moment.</p>${avantages}
+      ${a.vente ? `<button class="btn" id="abo-payer">Abonner le club · ${a.prix} € par an</button><p class="aide">Paiement sécurisé par Stripe, par carte ou prélèvement. <a href="legal.html#cgv">Conditions</a></p>` : `<button class="btn" disabled>Bientôt disponible</button>`}
+      ${a.portail ? `<button class="btn sec" id="abo-portail">Mes factures</button>` : ""}`;
+  el.innerHTML = `<h3>Abonnement du club</h3>${corps}`;
+  const go = (id, action) => { const b = $(id); if (b) b.onclick = async () => { b.disabled = true; try { await payer(action, cle); } catch (e) { note(erreurLisible(e)); b.disabled = false; } }; };
+  go("abo-payer", "club"); go("abo-portail", "portail");
+  if (merci && (abonnement.essais = (abonnement.essais || 0) + 1) <= 10) setTimeout(abonnement, 3000);
 }
 
 // ───── partenaires (écran TV) et fréquentation ─────

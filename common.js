@@ -54,6 +54,8 @@ export const erreurLisible = (e) => {
     "pseudo deja pris": "Ce pseudo est déjà pris, choisissez-en un autre.", "adresse de club deja prise": "Cette adresse de club est déjà prise.",
     "ce court a deja un match non termine": "Ce court a déjà un match en cours. Il faut d'abord le terminer ou libérer le court.",
     "connexion requise": "Connectez-vous d'abord avec votre adresse e-mail.",
+    "vente fermee": "Le paiement n'est pas encore ouvert.", "club deja abonne": "Ce club est déjà abonné.",
+    "erreur du serveur de paiement": "Le paiement n'a pas pu démarrer. Réessayez dans un instant.",
     "pass requis": "Vos 3 matchs d'essai sont utilisés : le Pass permet de saisir vos matchs hors club équipé.",
     "page deja liee a un autre compte": "Cette page est déjà rattachée à un autre compte.",
     "compte deja lie a une autre page": "Votre compte a déjà une page joueur.",
@@ -100,6 +102,15 @@ export async function notifier(matchId) {
     const { FONCTIONS_URL, SUPABASE_ANON: K } = await import("./config.js");
     await fetch(FONCTIONS_URL + "/notifier", { method: "POST", headers: { "Content-Type": "application/json", apikey: K, Authorization: "Bearer " + K }, body: JSON.stringify({ match: matchId }) });
   } catch (e) {}
+}
+
+// Paiement Stripe : la fonction serveur crée la page de paiement (ou le portail du club) et on y envoie le navigateur
+export async function payer(action, cle) {
+  const { FONCTIONS_URL, SUPABASE_ANON: K } = await import("./config.js");
+  const r = await fetch(FONCTIONS_URL + "/paiement", { method: "POST", headers: { "Content-Type": "application/json", apikey: K, Authorization: "Bearer " + K }, body: JSON.stringify({ action, cle }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok || !d.url) throw new Error(d.erreur || "erreur du serveur de paiement");
+  location.href = d.url;
 }
 
 // ───── mémoire locale (ce téléphone) ─────
